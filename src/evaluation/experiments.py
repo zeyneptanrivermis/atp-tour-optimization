@@ -3,13 +3,14 @@
 Run: python3 -m src.evaluation.experiments
 """
 from contextlib import contextmanager
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 
 from src.features.expected_points import HISTORY, build, load
 from src.optimization import problem
-from src.optimization.problem import ROOT, load_problem
+from src.optimization.problem import ROOT, favour_surface, load_problem
 from src.optimization.solvers import milp
 
 RANKS = (45, 80)
@@ -22,7 +23,13 @@ OTHER_RANKS = (35, 45, 55, 65, 80, 95)
 CONSTANTS = {name: (round(getattr(problem, name) * 0.7, 3), round(getattr(problem, name) * 1.3, 3))
              for name in ("TRAVEL_FIXED", "TRAVEL_PER_KM", "LODGING_PER_WEEK")}
 CONSTANTS["QUALIFYING_NIGHTS"] = (0, 4)
-MAX_WEEKS = (3, 5, 6)
+MAX_WEEKS = (2, 3, 5, 6)  # not 1: a Grand Slam alone lasts two weeks
+MAX_EVENTS = (10, 14, 18)  # e.g. returning from injury; cap and rest scenarios follow Meier (2025)
+MAX_ZONES = (3, 6)  # jet lag, between back-to-back events
+SURFACES = ("Clay", "Hard")
+SURFACE_FACTOR = 1.3
+KM_STEPS = 15  # caps between the shortest possible season and the distance of the unlimited plan
+HOME_GAPS = (2, 4, None)  # base: home after 3 free weeks; None: never
 HOMES = ("Miami", "Buenos Aires", "Tokyo")  # base home is Madrid
 
 
@@ -113,12 +120,43 @@ def sensitivity() -> pd.DataFrame:
             for value in values:
                 with constant(name, value):
                     record(name, value, solve(load_problem(rank, BASE_BUDGET)))
+        for gap in HOME_GAPS:
+            record("home_gap", "never" if gap is None else gap,
+                   solve(load_problem(rank, BASE_BUDGET, home_gap=gap)))
         for weeks in MAX_WEEKS:
             record("max_weeks", weeks, solve(load_problem(rank, BASE_BUDGET, max_weeks=weeks)))
+        for name, values in (("max_events", MAX_EVENTS), ("max_zones", MAX_ZONES)):
+            for value in values:
+                record(name, value, solve(load_problem(rank, BASE_BUDGET, **{name: value})))
+        for surface in SURFACES:  # the points change by construction; read the route overlap
+            p = load_problem(rank, BASE_BUDGET)
+            p.events = favour_surface(p.events, surface, SURFACE_FACTOR)
+            record("surface", surface, solve(p))
         for city in HOMES:
             home = tuple(cities.loc[city, ["lat", "lon"]])
             record("home", city, solve(load_problem(rank, BASE_BUDGET, home=home)))
     return pd.DataFrame(rows + qualifying_nights())
+
+
+def tradeoff() -> pd.DataFrame:
+    """Points against distance flown: the epsilon-constraint method (Haimes et al., 1971) on a km cap.
+
+    Among the plans with the most points under a cap the shortest is taken, so no point of the curve is
+    dominated. The question is Meier's (2025), who weighted distance in the objective instead.
+    """
+    rows = []
+    for rank in RANKS:
+        p = load_problem(rank, BASE_BUDGET)
+        nothing = replace(p, events=p.events.assign(points=0.0))  # only the distance is left to minimise
+        shortest, longest = p.km(milp(nothing, tie="km")), p.km(milp(p, tie="km"))
+        for cap in np.linspace(shortest, longest, KM_STEPS):
+            q = replace(p, max_km=float(cap) + 0.5)  # the ends are themselves plan distances
+            plan = milp(q, tie="km")
+            assert plan is not None and not q.violations(plan)
+            rows.append({"rank": rank, "max_km": round(cap), "km": round(q.km(plan)),
+                         "points": round(q.points(plan), 1), "events": len(plan), "cost": round(q.cost(plan)),
+                         "route": "; ".join(q.events.key.iat[i] for i in plan)})
+    return pd.DataFrame(rows).drop_duplicates(["rank", "km", "points"])
 
 
 def unsplit_points(events: pd.DataFrame, flat: pd.Series) -> np.ndarray:
@@ -166,7 +204,8 @@ def ranks() -> pd.DataFrame:
 
 if __name__ == "__main__":
     for name, experiment in (("budget", budget_curve), ("lp", lp_relaxation), ("sensitivity", sensitivity),
-                             ("strength_split", strength_split), ("ranks", ranks)):
+                             ("strength_split", strength_split), ("ranks", ranks),
+                             ("tradeoff", tradeoff)):
         out = experiment()
         out.to_csv(ROOT / f"reports/exp_{name}.csv", index=False)
         print(f"--- {name} -> reports/exp_{name}.csv")
