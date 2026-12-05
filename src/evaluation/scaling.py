@@ -59,7 +59,7 @@ def run(n: int, seed: int) -> list:
     start = time.perf_counter()
     plan = milp(p, time_limit=TIME_LIMIT, info=info)
     record("milp", plan, time.perf_counter() - start, bound=round(info["bound"], 2),
-           **{k: round(v, 2) if isinstance(v, float) else v for k, v in info.items() if k != "bound"})
+           **{k: round(v, 2) if isinstance(v, float) else v for k, v in info.items() if k not in ("bound", "points")})
     runs = [("greedy", None, partial(greedy, p))]
     runs += [("anneal", s, partial(anneal, p, seed=s)) for s in SA_SEEDS]
     runs += [("anneal_long", s, partial(anneal, p, iters=LONG_ITERS_PER_EVENT * n, seed=s)) for s in LONG_SEEDS]

@@ -7,15 +7,17 @@ cost model. This does not claim what a player would have scored by following the
 Run: python3 -m src.evaluation.season_2025
 """
 from dataclasses import replace
+from typing import NamedTuple
 
+import numpy as np
 import pandas as pd
 
 from src.data.players import players_in_band
 from src.features.expected_points import (BANDS, group_of, load, load_qualifying, main_draw_points,
                                           qualifying_family, qualifying_outcomes, qualifying_points,
                                           results, with_group)
-from src.optimization.problem import (BASE_SLOTS, LODGING_PER_WEEK, MAX_CONSECUTIVE_WEEKS, ROOT, Problem,
-                                      load_problem)
+from src.optimization.problem import (BASE_SLOTS, HOME_GAP_WEEKS, LODGING_PER_WEEK, MAX_CONSECUTIVE_WEEKS, ROOT,
+                                      Problem, counted, load_problem)
 from src.optimization.solvers import milp
 
 # below this many 2025 results a yardstick mean is pooled (see group_means)
@@ -69,12 +71,6 @@ def group_means(main: pd.DataFrame, outcomes: pd.DataFrame, split: bool = True) 
     return pd.DataFrame(out)
 
 
-def counted(plan: list, value, other, slots: int) -> float:
-    """Ranking total: every result that is not "other", plus the best `slots` of the others."""
-    others = sorted((value[i] for i in plan if other[i]), reverse=True)
-    return float(sum(value[i] for i in plan if not other[i]) + sum(others[:slots]))
-
-
 def real_counting(mandatory, in_main, direct) -> tuple:
     """Rulebook 9.03.B for a season that was played, as (other, slots) for counted().
 
@@ -84,12 +80,20 @@ def real_counting(mandatory, in_main, direct) -> tuple:
     return ~(mandatory & in_main), BASE_SLOTS + int((mandatory & ~in_main & ~direct).sum())
 
 
-def real_cost(p: Problem, plan: list, cities: pd.DataFrame) -> float:
-    """Route cost of what was actually played: moved events are priced at the city they moved to."""
+def swap(p: Problem, other) -> tuple:
+    """The replacement rule's arrays for counted(). other: which results need a slot."""
+    start, end, _ = p.calendar()
+    category = p.events.category.to_numpy()
+    replaceable = p.events.mandatory.to_numpy() & (category == "M1000") & ~other
+    return replaceable, np.isin(category, ("500", "250")) & other, start, end
+
+
+def as_played(p: Problem, cities: pd.DataFrame) -> Problem:
+    """Moved events are placed in the city they moved to."""
     events = p.events.copy()
     for old, new in MOVED.items():
         events.loc[events.key == old, ["lat", "lon"]] = cities.loc[new, ["lat", "lon"]].to_numpy()
-    return Problem(events, p.budget, home=p.home).cost(plan)
+    return replace(p, events=events)
 
 
 def drop_unplayed_main_weeks(p: Problem, in_main) -> Problem:
@@ -105,7 +109,7 @@ def drop_unplayed_main_weeks(p: Problem, in_main) -> Problem:
     events.loc[failed, ["n_weeks", "duration_weeks"]] = 1
     # outside the Slams only the qualifying nights are paid, so that week's lodging is taken back
     events.loc[failed & ~events.slam.to_numpy(), "extra_lodging"] -= LODGING_PER_WEEK
-    return Problem(events, p.budget, home=p.home)
+    return replace(p, events=events)
 
 
 def longest_run(p: Problem, plan: list) -> int:
@@ -117,14 +121,52 @@ def longest_run(p: Problem, plan: list) -> int:
     return best
 
 
-def evaluate(qualifying: bool = True, split: bool = True) -> tuple:
-    """qualifying=False: the model may only use direct entry (the real schedules are unchanged).
-    split=False: yardstick without the strong/weak field split."""
-    main, outcomes = played_2025()
-    groups = group_means(main, outcomes, split)
+class Season(NamedTuple):
+    """One player's 2025 as played."""
+    problem: Problem
+    events: list  # indices into problem.events
+    budget: float  # what the season cost
+    other: np.ndarray  # with slots: the counting rule for counted(), see real_counting
+    slots: int
+    in_main: np.ndarray  # per event: the player was in the main draw
+    direct: pd.Series  # per key: the season-start ranking made the cut-off
+
+
+def real_score(season: Season, value) -> float:
+    """Counted points of a season as played, under a yardstick (one value per event)."""
+    return counted(season.events, value, season.other, season.slots, swap(season.problem, season.other))
+
+
+def actual_season(player, home: tuple, main: pd.DataFrame, outcomes: pd.DataFrame, cities: pd.DataFrame,
+                  home_gap: int = HOME_GAP_WEEKS) -> Season:
+    """What one player played in 2025."""
+    in_qualifying = set(outcomes.key[outcomes.player == player.player_id])
+    keys = set(main.key[main.player == player.player_id]) | in_qualifying
+    actual = load_problem(player.rank, float("inf"), via_qualifying=in_qualifying, home=home, home_gap=home_gap)
+    real = [i for i, k in enumerate(actual.events.key) if k in keys]
+    in_main = actual.events.key.isin(main.key[main.player == player.player_id]).to_numpy()
+    actual = as_played(drop_unplayed_main_weeks(actual, in_main), cities)
+    direct = load_problem(player.rank, 0, via_qualifying=set()).events.set_index("key").eligible
+    accepted = direct[actual.events.key].to_numpy() & ~actual.events.qualifying.to_numpy()
+    other, slots = real_counting(actual.events.mandatory.to_numpy(), in_main, accepted)
+    return Season(actual, real, actual.cost(real), other, slots, in_main, direct)
+
+
+def homes() -> tuple:
+    """(city coordinates, a function: player id -> (country, home)). Home is the capital of the country."""
     cities = pd.read_csv(ROOT / "data/manual/cities.csv").set_index("city")
     capitals = pd.read_csv(ROOT / "data/manual/capitals.csv").set_index("ioc").city
     ioc = pd.read_csv(ROOT / "data/raw/sackmann/atp/atp_players.csv", low_memory=False).set_index("player_id").ioc
+    return cities, lambda player_id: (ioc[player_id], tuple(cities.loc[capitals[ioc[player_id]], ["lat", "lon"]]))
+
+
+def evaluate(qualifying: bool = True, split: bool = True, home_gap: int = HOME_GAP_WEEKS) -> tuple:
+    """qualifying=False: the model may only use direct entry (the real schedules are unchanged).
+    split=False: yardstick without the strong/weak field split.
+    home_gap=None: nobody flies home between events, neither on the real schedules nor in the model."""
+    main, outcomes = played_2025()
+    groups = group_means(main, outcomes, split)
+    cities, home_of = homes()
     expected = pd.read_csv(ROOT / "data/processed/expected_points.csv")
     rows = []
     for band, (lo, hi) in BANDS.items():
@@ -136,25 +178,19 @@ def evaluate(qualifying: bool = True, split: bool = True) -> tuple:
             return means.loc[list(zip(route, label[p.events.key]))].to_numpy()
 
         for player in players_in_band(lo, hi).itertuples():
-            home = tuple(cities.loc[capitals[ioc[player.player_id]], ["lat", "lon"]])
-            in_qualifying = set(outcomes.key[outcomes.player == player.player_id])
-            keys = set(main.key[main.player == player.player_id]) | in_qualifying
-            actual = load_problem(player.rank, float("inf"), via_qualifying=in_qualifying, home=home)
-            real = [i for i, k in enumerate(actual.events.key) if k in keys]
-            in_main = actual.events.key.isin(main.key[main.player == player.player_id]).to_numpy()
-            actual = drop_unplayed_main_weeks(actual, in_main)
-            budget = real_cost(actual, real, cities)
-            direct = load_problem(player.rank, 0, via_qualifying=set()).events.set_index("key").eligible
-            accepted = direct[actual.events.key].to_numpy() & ~actual.events.qualifying.to_numpy()
-            other, slots = real_counting(actual.events.mandatory.to_numpy(), in_main, accepted)
+            country, home = home_of(player.player_id)
+            season = actual_season(player, home, main, outcomes, cities, home_gap)
+            actual, real, budget, _, _, in_main, direct = season
             row = {"band": band, "player_id": player.player_id, "name": f"{player.name_first} {player.name_last}",
-                   "rank": player.rank, "ioc": ioc[player.player_id], "budget": round(budget),
-                   "real_events": len(real), "real_qualifying": len(in_qualifying),
+                   "rank": player.rank, "ioc": country, "budget": round(budget),
+                   "real_events": len(real), "real_qualifying": int(actual.events.qualifying.to_numpy().sum()),
+                   "real_km": round(actual.km(real)),
                    "real_above_cutoff": int((~direct[actual.events.key[real]]).sum()),
                    "real_longest_run": longest_run(actual, real),
                    "real_main_slams": int((in_main & actual.events.slam.to_numpy()).sum()),
-                   "real_score": round(counted(real, yardstick(actual), other, slots), 1)}
-            p = load_problem(player.rank, budget, via_qualifying=None if qualifying else set(), home=home)
+                   "real_score": round(real_score(season, yardstick(actual)), 1)}
+            p = load_problem(player.rank, budget, via_qualifying=None if qualifying else set(), home=home,
+                             home_gap=home_gap)
             plan = milp(p)  # None: the budget does not even cover the Grand Slams the model requires
             if plan is not None:
                 assert not p.violations(plan), p.violations(plan)
@@ -162,7 +198,9 @@ def evaluate(qualifying: bool = True, split: bool = True) -> tuple:
                 row |= {"budget_binds": bool(free.points(milp(free)) > p.points(plan) + 1e-6),
                         "model_events": len(plan), "model_qualifying": int(p.events.qualifying.to_numpy()[plan].sum()),
                         "model_cost": round(p.cost(plan)), "model_expected": round(p.points(plan), 1),
-                        "model_score": round(counted(plan, yardstick(p), p.as_other, p.other_slots), 1)}
+                        "model_km": round(p.km(plan)),
+                        "model_score": round(counted(plan, yardstick(p), p.as_other, p.other_slots,
+                                                     swap(p, p.as_other)), 1)}
             rows.append(row)
     return pd.DataFrame(rows), groups
 
@@ -179,6 +217,7 @@ def summarise(players: pd.DataFrame, groups: pd.DataFrame) -> pd.DataFrame:
         out[band] = {"players": len(all_), "no_model_plan": len(all_) - len(d), "budget": d.budget.median(),
                      "real_above_cutoff_pct": 100 * all_.real_above_cutoff.sum() / all_.real_events.sum(),
                      "real_events": d.real_events.median(), "model_events": d.model_events.median(),
+                     "real_km": d.real_km.median(), "model_km": d.model_km.median(),
                      "real_qualifying": d.real_qualifying.median(), "model_qualifying": d.model_qualifying.median(),
                      "real_over_L": int((d.real_longest_run > MAX_CONSECUTIVE_WEEKS).sum()),
                      "real_score": d.real_score.median(), "model_score": d.model_score.median(),
@@ -197,13 +236,14 @@ def summarise(players: pd.DataFrame, groups: pd.DataFrame) -> pd.DataFrame:
 
 if __name__ == "__main__":
     players, groups = evaluate()
-    players = players.astype({c: "Int64" for c in ("model_events", "model_qualifying", "model_cost")})
+    players = players.astype({c: "Int64" for c in ("model_events", "model_qualifying", "model_cost", "model_km")})
     players.to_csv(ROOT / "reports/evaluation_players.csv", index=False)
     groups.to_csv(ROOT / "reports/evaluation_groups.csv", index=False)
     print(groups.to_string(index=False))
     summaries = {"base": summarise(players, groups),
                  "no_qualifying": summarise(*evaluate(qualifying=False)),
-                 "no_strength_split": summarise(*evaluate(split=False))}
+                 "no_strength_split": summarise(*evaluate(split=False)),
+                 "no_home_return": summarise(*evaluate(home_gap=None))}
     # these two compare planning groups with 2025 groups; without the split on one side only they are meaningless
     summaries["no_strength_split"].loc[["group_median_abs_change_pct", "group_spearman"]] = float("nan")
     summary = pd.concat(summaries, names=["variant", "measure"])

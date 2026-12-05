@@ -6,19 +6,22 @@ import math
 import random
 import time
 from collections import defaultdict
+from dataclasses import replace
 from functools import partial
 
 import highspy
 import pandas as pd
 
-from src.optimization.problem import ROOT, Problem, load_problem, travel_cost
+from src.optimization.problem import MAX_REPLACED, ROOT, Problem, distance_km, load_problem, travel_cost
 
 
-def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = False):
-    """Best plan, or None when no plan exists (budget below the cost of the required events).
+def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = False, tie: str = "cost"):
+    """Best plan, or None when no plan exists (the budget is below the cheapest season).
+
+    tie: what to minimise among the plans with the most points, "cost" or "km" flown.
 
     time_limit: seconds per stage. A stage that runs out returns the best plan found so far (None if it
-    found none); info then says so. info, if given, receives status, bound and seconds per stage.
+    found none); info then says so. info, if given, receives status, bound, points and seconds per stage.
     relax: solve the LP relaxation only. Returns {"points", "budget_price"} (price: points per extra USD).
     """
     info = {} if info is None else info
@@ -32,13 +35,17 @@ def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = 
     binary = (lambda: h.addVariable(lb=0, ub=1)) if relax else h.addBinary
     x = {i: binary() for i in ids}
     arcs = [("s", "e")] + [("s", i) for i in ids] + [(i, "e") for i in ids]
-    arcs += [(i, j) for i in ids for j in ids if p.follows(i, j)]
+    start, end, first = p.calendar()  # once: per pair it dominated the model-building time
+    arcs += [(i, j) for i in ids for j in ids if start[j] >= end[i] and not p.jetlag(i, j)]
     y = {a: binary() for a in arcs}
 
-    def cost(i, j):
+    def legs(i, j):
+        """The flights an arc stands for."""
         if (i, j) == ("s", "e"):
-            return 0.0
-        return travel_cost(p.home if i == "s" else p.place(i), p.home if j == "e" else p.place(j))
+            return []
+        if i != "s" and j != "e" and p.via_home(first[j] - end[i]):
+            return [(p.place(i), p.home), (p.home, p.place(j))]
+        return [(p.home if i == "s" else p.place(i), p.home if j == "e" else p.place(j))]
 
     # one path from s to e that visits exactly the chosen events
     into, out_of = defaultdict(list), defaultdict(list)
@@ -50,7 +57,8 @@ def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = 
     for k in ids:
         h.addConstr(h.qsum(into[k]) == x[k])
         h.addConstr(h.qsum(out_of[k]) == x[k])
-    spent = h.qsum(cost(*a) * y[a] for a in arcs) + h.qsum(p.lodging(i) * x[i] for i in ids)
+    spent = (h.qsum(sum(travel_cost(*leg) for leg in legs(*a)) * y[a] for a in arcs)
+             + h.qsum(p.lodging(i) * x[i] for i in ids))
     budget_row = h.addConstr(spent <= p.budget)
     for i in p.required:
         h.addConstr(x[i] == 1)
@@ -68,11 +76,42 @@ def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = 
         window = [z[w] for w in range(t, t + p.max_weeks + 1) if w in z]
         if len(window) > p.max_weeks:
             h.addConstr(sum(window) <= p.max_weeks)
-    others = [x[i] for i in ids if p.as_other[i]]
-    if others:
-        h.addConstr(sum(others) <= p.other_slots)
+    # 9.03.B: any number of events may be played. w[i] = "other" result i is one of those that count.
+    others = [i for i in ids if p.as_other[i]]
+    w = {i: binary() for i in others}
+    for i in others:
+        h.addConstr(w[i] <= x[i])
+    # replacements: u[i] = Masters result i is given up, v[j] = result j counts in its place
+    replaceable = [i for i in ids if p.replaceable[i]]
+    replacers = sorted((j for j in ids if p.replacer[j]), key=lambda j: start[j])
+    if not replaceable or not replacers:
+        replaceable, replacers = [], []
+    u = {i: binary() for i in replaceable}
+    v = {j: binary() for j in replacers}
+    for i in u:
+        h.addConstr(u[i] <= x[i])
+    for j in v:
+        h.addConstr(v[j] <= w[j])
+    if v:
+        h.addConstr(h.qsum(list(v.values())) <= MAX_REPLACED)
+        h.addConstr(h.qsum(list(u.values())) <= MAX_REPLACED)
+    # up to every start of a replacing event, there are at least as many Masters already over (Hall)
+    for week in sorted({int(start[j]) for j in replacers}):
+        taken = [v[j] for j in replacers if start[j] <= week]
+        over = [u[i] for i in replaceable if end[i] <= week]
+        h.addConstr(h.qsum(taken) <= (h.qsum(over) if over else 0))
+    if w:
+        h.addConstr(h.qsum(list(w.values())) - (h.qsum(list(v.values())) if v else 0) <= p.other_slots)
+    if p.max_events is not None and ids:
+        h.addConstr(h.qsum([x[i] for i in ids]) <= p.max_events)
+    if p.max_km is not None or tie == "km":
+        flown = h.qsum(sum(distance_km(*leg) for leg in legs(*a)) * y[a] for a in arcs)
+    if p.max_km is not None:
+        h.addConstr(flown <= p.max_km)
 
-    points = h.qsum(float(p.events.points.iat[i]) * x[i] for i in ids)
+    points = h.qsum(float(p.events.points.iat[i]) * (w[i] if i in w else x[i]) for i in ids)
+    if u:
+        points = points - h.qsum(float(p.events.points.iat[i]) * u[i] for i in u)
 
     def solve(stage, run, objective):
         start = time.perf_counter()
@@ -97,29 +136,42 @@ def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = 
     if relax:
         return {"points": h.getObjectiveValue(), "budget_price": abs(h.getSolution().row_dual[budget_row.index])}
     info["bound"] = h.getInfo().mip_dual_bound
+    info["points"] = h.getInfo().objective_function_value  # must equal Problem.points of the plan
     best = chosen()
     if status != highspy.HighsModelStatus.kOptimal:
         return best
-    # many events share the same expected points: among the best plans take the cheapest
+    # many events share the same expected points: among the best plans take the cheapest (or shortest)
     h.addConstr(points >= h.getObjectiveValue() - 1e-6)
-    solve("cost", h.minimize, spent)
+    solve("cost", h.minimize, flown if tie == "km" else spent)
     cheaper = chosen()
     return best if cheaper is None else cheaper
 
 
+def cheapest(p: Problem) -> list:
+    """The least expensive season that satisfies every rule except the budget."""
+    return milp(replace(p, budget=float("inf"), events=p.events.assign(points=0.0)))
+
+
 def greedy(p: Problem):
-    """Repeatedly add the feasible event with the most points per extra dollar of route cost."""
+    """Repeatedly add the feasible event with the most points per extra dollar of route cost.
+
+    shortcut: gives up if the required events alone exceed the budget, although an extra event could make
+    that route cheaper by avoiding a return home; the MILP handles it.
+    """
     plan = p.required
     if p.violations(plan):
         return None
     while True:
         base = p.cost(plan)
-        options = [i for i in range(len(p.events))
-                   if i not in plan and p.events.points.iat[i] > 0 and not p.violations(plan + [i])]
+        scored = p.points(plan)
+        # gain, not the event's own points: a replacement gives up a Masters result
+        options = {i: p.points(plan + [i]) - scored for i in range(len(p.events))
+                   if i not in plan and p.events.points.iat[i] > 0 and not p.violations(plan + [i])}
+        options = {i: gain for i, gain in options.items() if gain > 1e-9}
         if not options:
             return p.route(plan)
-        # a detour never costs less than lodging, so the denominator is positive
-        plan.append(max(options, key=lambda i: p.events.points.iat[i] / (p.cost(plan + [i]) - base)))
+        # an event that saves a return home can cost nothing or less: floor at 1 USD, so it is taken first
+        plan.append(max(options, key=lambda i: options[i] / max(p.cost(plan + [i]) - base, 1.0)))
 
 
 def anneal(p: Problem, iters: int = 20_000, t0: float = 10.0, t1: float = 0.01, seed: int = 0):
@@ -154,6 +206,9 @@ def anneal(p: Problem, iters: int = 20_000, t0: float = 10.0, t1: float = 0.01, 
         if p.violations(list(new)):
             continue
         s = p.points(new)
+        # an added event that neither counts nor saves money would only use up the budget
+        if len(new) > len(plan) and s <= cur and p.cost(new) >= p.cost(plan):
+            continue
         if s >= cur or rng.random() < math.exp((s - cur) / t):
             plan, cur = new, s
             if (r_new := rank(plan)) > best_rank:
@@ -187,7 +242,7 @@ if __name__ == "__main__":
                     rows.append(row)
         for require_masters in (True, False):
             p = load_problem(rank, float("inf"), require_masters=require_masters)
-            print(f"rank {rank}, required events only (masters={require_masters}): {p.cost(p.required):.0f} USD")
+            print(f"rank {rank}, cheapest possible season (masters={require_masters}): {p.cost(cheapest(p)):.0f} USD")
     out = pd.DataFrame(rows).astype({"seed": "Int64"})
     out.to_csv(ROOT / "reports/plans.csv", index=False)
     pd.DataFrame(timings).astype({"seed": "Int64"}).to_csv(ROOT / "reports/timings.csv", index=False)

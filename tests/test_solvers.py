@@ -1,10 +1,11 @@
 import random
+from dataclasses import replace
 
 import pandas as pd
 
 from src.data.players import players_in_band
-from src.optimization.problem import HOME, LODGING_PER_WEEK, Problem, load_problem
-from src.optimization.solvers import anneal, greedy, milp
+from src.optimization.problem import HOME, LODGING_PER_WEEK, Problem, load_problem, travel_cost
+from src.optimization.solvers import anneal, cheapest, greedy, milp
 
 
 def events(rows):
@@ -56,7 +57,8 @@ def test_milp_matches_brute_force():
         table = events(rows).assign(qualifying=[rng.random() < 0.3 for _ in rows],
                                     extra_lodging=[rng.choice([0, 600]) for _ in rows])
         p = Problem(table, budget=rng.uniform(0, 60_000), max_weeks=rng.choice([2, 4]),
-                    require_masters=rng.random() < 0.5)
+                    require_masters=rng.random() < 0.5, max_events=rng.choice([None, 4]),
+                    max_km=rng.choice([None, 40_000]), max_zones=rng.choice([None, 5]))
         plans = ([i for i in range(9) if mask >> i & 1] for mask in range(2 ** 9))
         feasible = [p.points(s) for s in plans if not p.violations(s)]
         plan = milp(p)
@@ -70,6 +72,9 @@ def test_milp_matches_brute_force():
                        if not p.violations(s) and p.points(s) == best)
         assert abs(p.cost(plan) - cheapest) < 0.01
         g = greedy(p)  # may miss a plan only if the required events themselves do not fit
+        if g is None:
+            assert p.violations(p.required)
+            continue
         assert not p.violations(g) and p.points(g) <= best
         a = anneal(p)
         assert not p.violations(a) and p.points(a) == best  # small enough that SA always finds the optimum
@@ -84,6 +89,83 @@ def test_milp_matches_brute_force_when_counting_binds():
         plans = ([i for i in range(12) if mask >> i & 1] for mask in range(2 ** 12))
         assert p.points(milp(p)) == max(p.points(s) for s in plans if not p.violations(s))
         assert len(milp(p)) <= 2 + 7 < 12
+
+
+def test_milp_matches_brute_force_with_replacements():
+    rng = random.Random(3)
+    used = 0
+    for _ in range(25):
+        rows = [at_home(f"e{i}", rng.randint(1, 100), rng.randint(1, 14), mandatory=i < 4) for i in range(12)]
+        table = events(rows).assign(category=["M1000"] * 4 + ["250"] * 8)
+        p = Problem(table, budget=1e9, max_weeks=20, base_slots=rng.randint(1, 4))
+        plans = ([i for i in range(12) if mask >> i & 1] for mask in range(2 ** 12))
+        best = max(p.points(s) for s in plans if not p.violations(s))
+        info = {}
+        plan = milp(p, info=info)
+        assert not p.violations(plan) and p.points(plan) == best
+        assert abs(info["points"] - best) < 1e-6  # the solver counts what the rule counts
+        used += int(p.as_other[plan].sum() > p.other_slots)
+    assert used > 3  # the rule really is exercised
+
+
+def test_later_500_replaces_a_masters_result_but_an_earlier_one_cannot():
+    rows = [at_home("masters", 10, 5, mandatory=True)] + [at_home(f"w{w}", 20, w) for w in (1, 2, 3, 7, 8, 9, 11, 13)]
+    p = Problem(events(rows).assign(category=["M1000"] + ["250"] * 8), budget=1e9, max_weeks=20)
+    plan = milp(p)  # all eight 250s: seven take the slots, one that is later than the Masters replaces it
+    assert len(plan) == 9 and not p.violations(plan) and p.points(plan) == 8 * 20
+    early = p.events.assign(start_week=[12] + [1, 2, 3, 4, 5, 6, 7, 8])
+    q = replace(p, events=early)  # no 250 after the Masters: only seven of them can count
+    info = {}
+    assert q.points(milp(q, info=info)) == info["points"] == 10 + 7 * 20
+    assert q.points(list(range(9))) == 10 + 7 * 20  # the eighth 250 is played but does not count
+
+
+def test_an_event_that_cannot_count_may_still_be_played_to_save_a_return_home():
+    sydney = (-33.9, 151.2)
+    rows = [["masters", 100, 1, 1, 1, *sydney, True, False, True], ["slam", 10, 5, 1, 1, *sydney, True, True, True],
+            ["filler", 1, 3, 1, 1, *sydney, False, False, True], ["early", 80, 0, 1, 1, *HOME, False, False, True]]
+    table = events(rows).assign(category=["M1000", "GS", "250", "250"])
+    p = Problem(table, budget=15_875, base_slots=1, require_masters=True, max_weeks=10)
+    info = {}
+    plan = milp(p, info=info)  # without the filler the route flies home and no longer fits
+    assert sorted(plan) == [0, 1, 2, 3] and p.points(plan) == info["points"] == 190
+
+
+def test_at_most_three_masters_results_are_replaced():
+    rows = [at_home(f"m{w}", 10, w, mandatory=True) for w in range(1, 5)] + [at_home(f"a{w}", 20, w) for w in range(5, 9)]
+    p = Problem(events(rows).assign(category=["M1000"] * 4 + ["250"] * 4), budget=1e9, base_slots=0, max_weeks=20)
+    info = {}
+    plan = milp(p, info=info)
+    assert p.points(plan) == info["points"] == 10 + 3 * 20
+    assert p.points(list(range(8))) == 70
+
+
+def test_scenario_limits():
+    sydney, tokyo = (-33.9, 151.2), (35.7, 139.7)
+    p = Problem(events([["a", 10, 1, 1, 1, *HOME, False, False, True], ["b", 20, 2, 1, 1, *sydney, False, False, True],
+                        ["c", 5, 3, 1, 1, *tokyo, False, False, True]]), budget=1e9)
+    assert sorted(milp(p)) == [0, 1, 2]
+    assert sorted(milp(replace(p, max_events=2))) == [0, 1]
+    assert milp(replace(p, max_km=0)) == [0] and replace(p, max_km=0).violations([1]) == ["distance"]
+    # Madrid to Sydney is about 10 time zones: not in consecutive weeks
+    lagged = replace(p, max_zones=3)
+    assert sorted(milp(lagged)) == [1, 2] and "jetlag" in lagged.violations([0, 1])
+
+
+def test_long_gap_means_flying_home_and_an_event_in_it_can_save_money():
+    sydney = (-33.9, 151.2)
+    rows = [["a", 10, 1, 1, 1, *sydney, True, True, True], ["b", 10, 5, 1, 1, *sydney, True, True, True],
+            ["filler", 1, 3, 1, 1, *sydney, False, False, True]]
+    p = Problem(events(rows), budget=1e9)
+    round_trip = 2 * travel_cost(HOME, sydney)
+    assert p.cost([0, 1]) == 2 * round_trip + 2 * LODGING_PER_WEEK  # three free weeks: home in between
+    assert replace(p, home_gap=4).cost([0, 1]) == round_trip + 2 * LODGING_PER_WEEK
+    assert p.cost([0, 1, 2]) == round_trip + 3 * LODGING_PER_WEEK < p.cost([0, 1])
+    p.budget = p.cost([0, 1])
+    assert sorted(milp(p)) == [0, 1, 2] and sorted(greedy(p)) == [0, 1, 2]
+    assert sorted(cheapest(p)) == [0, 1, 2]
+    p.budget = p.cost([0, 1, 2])  # only the longer season fits: greedy gives up, the exact solver does not
+    assert greedy(p) is None and sorted(milp(p)) == [0, 1, 2]
 
 
 def test_qualifying_takes_an_other_slot_and_is_not_required():
@@ -113,6 +195,18 @@ def test_cheapest_of_the_equally_good_plans():
     far = ["far", 10, 1, 1, 1, -33.9, 151.2, False, False, True]
     p = Problem(events([far, at_home("near", 10, 1)]), budget=1e9)
     assert milp(p) == [1] and anneal(p) == [1]
+
+
+def test_km_tie_break_takes_the_shortest_of_the_equally_good_plans():
+    rng = random.Random(4)
+    for _ in range(10):
+        rows = [[f"e{i}", 10, i // 2 + 1, 1, 1, rng.uniform(-40, 55), rng.uniform(-100, 140), False, False, True]
+                for i in range(8)]
+        p = Problem(events(rows), budget=1e9, max_weeks=10)
+        plans = [[i for i in range(8) if m >> i & 1] for m in range(2 ** 8)]
+        best = max(p.points(s) for s in plans if not p.violations(s))
+        shortest = min(p.km(s) for s in plans if not p.violations(s) and p.points(s) == best)
+        assert abs(p.km(milp(p, tie="km")) - shortest) < 0.1
 
 
 def test_greedy_skips_events_worth_nothing():

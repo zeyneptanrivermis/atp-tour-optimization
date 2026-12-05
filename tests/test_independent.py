@@ -1,4 +1,6 @@
 """Checks that do not use the Problem class, so a mistake inside it cannot hide."""
+from itertools import combinations
+
 import pandas as pd
 import pytest
 
@@ -15,7 +17,7 @@ def test_travel_cost_against_known_distances(a, b, km):
 
 # rank 45 at 90k also picks Canada and Cincinnati, the one pair that shares a week;
 # rank 80 at 90k enters an event through qualifying
-@pytest.mark.parametrize("rank, budget", [(45, 60_000), (45, 90_000), (80, 90_000)])
+@pytest.mark.parametrize("rank, budget", [(45, 60_000), (45, 90_000), (80, 90_000), (80, 100_000)])
 def test_real_plan_recomputed_from_the_hand_made_tables(rank, budget):
     p = load_problem(rank, budget)
     plan = milp(p)
@@ -35,7 +37,13 @@ def test_real_plan_recomputed_from_the_hand_made_tables(rank, budget):
     cities = pd.read_csv(ROOT / "data/manual/cities.csv").set_index("city")
     calendar = calendar.sort_values(["week", "duration_weeks"])
 
-    stops = [MADRID] + [tuple(cities.loc[c]) for c in calendar.city] + [MADRID]
+    stops, free_from = [MADRID], None
+    for r in calendar.itertuples():
+        if free_from is not None and r.week - free_from >= 3:  # three free weeks: home in between
+            stops.append(MADRID)
+        stops.append(tuple(cities.loc[r.city]))
+        free_from = r.week + r.duration_weeks
+    stops.append(MADRID)
     spent = (sum(travel_cost(a, b) for a, b in zip(stops, stops[1:])) + 2000 * calendar.duration_weeks.sum()
              + weekends)
     assert spent <= budget
@@ -48,8 +56,29 @@ def test_real_plan_recomputed_from_the_hand_made_tables(rank, budget):
 
     mandatory = calendar.category.eq("GS") | (calendar.category.eq("M1000") & calendar.city.ne("Monte-Carlo"))
     assert calendar.category.eq("GS").sum() == 4
-    # 7, plus one per mandatory event of the season without direct entry
+    # 9.03.B by hand: 7 "other" results plus one per mandatory event without direct entry; up to 3 mandatory
+    # Masters results may give way to a later 500 / 250 result
     season = pd.read_csv(ROOT / "data/manual/atp_2025_calendar.csv")
     all_mandatory = season.category.eq("GS") | (season.category.eq("M1000") & season.city.ne("Monte-Carlo"))
     slots = 7 + (cutoffs[season.key[all_mandatory]] < rank).sum()
-    assert (~mandatory | calendar.index.isin(qualifying)).sum() <= slots
+    other = (~mandatory | calendar.index.isin(qualifying)).to_numpy()
+    value = p.events.set_index("key").points[calendar.index].to_numpy()
+    first, last = calendar.week.to_numpy(), (calendar.week + calendar.duration_weeks).to_numpy()
+    masters = [i for i in range(len(calendar)) if not other[i] and calendar.category.iat[i] == "M1000"]
+    smaller = [i for i in range(len(calendar)) if other[i] and calendar.category.iat[i] in ("500", "250")]
+
+    def total(dropped, taken):
+        rest = sorted((value[i] for i in range(len(calendar)) if other[i] and i not in taken), reverse=True)[:slots]
+        return value[~other].sum() - sum(value[i] for i in dropped) + sum(value[i] for i in taken) + sum(rest)
+
+    best = total((), ())
+    if other.sum() > slots:
+        for k in (1, 2, 3):
+            for dropped in combinations(masters, k):
+                ends = sorted(last[i] for i in dropped)
+                for taken in combinations(smaller, k):
+                    if all(e <= s for e, s in zip(ends, sorted(first[i] for i in taken))):
+                        best = max(best, total(dropped, taken))
+    assert best == pytest.approx(p.points(plan))
+    if (rank, budget) == (80, 100_000):
+        assert other.sum() > slots  # the case where the replacement rule is at work

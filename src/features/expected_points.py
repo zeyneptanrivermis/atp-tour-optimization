@@ -137,10 +137,12 @@ def qualifying_family(group: str) -> list:
     return ["M96", "M56"] if group.startswith("M") else ["500", "250", "500-48", "250-48"]
 
 
-def qualifying_expected(tournaments: pd.DataFrame, history: pd.DataFrame, qual: pd.DataFrame) -> pd.DataFrame:
+def qualifying_expected(tournaments: pd.DataFrame, history: pd.DataFrame, qual: pd.DataFrame,
+                        samples: dict = None) -> pd.DataFrame:
     """Expected points of the qualifying route per event, from all players ranked 31-100.
 
     The two bands are pooled: players ranked 31-60 rarely play qualifying.
+    samples, if given, receives the points behind each mean, by key.
     """
     assert history.year.max() < SEASON and qual.year.max() < SEASON, "planning data must predate the target season"
     o = qualifying_outcomes(qual, with_group(results(history)))
@@ -152,12 +154,16 @@ def qualifying_expected(tournaments: pd.DataFrame, history: pd.DataFrame, qual: 
         if len(sample) < MIN_SAMPLES:  # pool the category family: rounds advanced, not round names, carry over
             sample = o[o.group.isin(qualifying_family(group))]
         assert len(sample) >= MIN_SAMPLES, (r.key, len(sample))
-        rows.append({"key": r.key, "qual_n_samples": len(sample),
-                     "qual_expected_points": round(qualifying_points(sample, group).mean(), 2)})
+        earned = qualifying_points(sample, group)
+        if samples is not None:
+            samples[r.key] = earned.to_numpy(dtype=float)
+        rows.append({"key": r.key, "qual_n_samples": len(sample), "qual_expected_points": round(earned.mean(), 2)})
     return pd.DataFrame(rows)
 
 
-def build(tournaments: pd.DataFrame, history: pd.DataFrame, split_fields: bool = True) -> pd.DataFrame:
+def build(tournaments: pd.DataFrame, history: pd.DataFrame, split_fields: bool = True,
+          samples: dict = None) -> pd.DataFrame:
+    """samples, if given, receives the points behind each mean, by (key, band)."""
     assert history.year.max() < SEASON, "planning data must predate the target season"
     points = pd.read_csv(ROOT / "data/manual/points_2025.csv", index_col="table")
     res = with_group(results(history))
@@ -202,9 +208,12 @@ def build(tournaments: pd.DataFrame, history: pd.DataFrame, split_fields: bool =
                 # pool 250s and 500s of the same draw size: same round labels
                 other = [group_of(c, r.draw_size) for c in ("250", "500")]
                 sample, label = b[b.group.isin(other)], "+".join(other)
+            earned = main_draw_points(sample, points.loc[r.group])
+            if samples is not None:
+                samples[r.key, band] = earned.to_numpy(dtype=float)
             rows.append({"key": r.key, "band": band, "group": label, "n_samples": len(sample),
                          "field_median_rank": r.field_median_rank, "cutoff_rank": r.cutoff_rank,
-                         "expected_points": round(main_draw_points(sample, points.loc[r.group]).mean(), 2)})
+                         "expected_points": round(earned.mean(), 2)})
     return pd.DataFrame(rows)
 
 

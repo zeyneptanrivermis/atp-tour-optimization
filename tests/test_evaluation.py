@@ -1,9 +1,10 @@
 import numpy as np
 import pandas as pd
 
-from src.evaluation.season_2025 import (counted, drop_unplayed_main_weeks, group_means, longest_run, real_cost,
-                                        real_counting)
+from src.evaluation.season_2025 import (counted, drop_unplayed_main_weeks, group_means, longest_run, as_played,
+                                        real_counting, real_score, Season)
 from src.optimization.problem import HOME, LODGING_PER_WEEK, ROOT, Problem, travel_cost
+from tests.test_solvers import at_home, events
 
 
 def problem(rows):
@@ -52,7 +53,7 @@ def test_real_route_is_priced_at_the_city_the_event_moved_to():
     athens, belgrade = (37.98, 23.73), (44.79, 20.45)
     p = problem([["Belgrade", 1, 1, 1, *belgrade, False, True]])
     cities = pd.DataFrame({"lat": [athens[0], 50.85], "lon": [athens[1], 4.35]}, index=["Athens", "Brussels"])
-    assert real_cost(p, [0], cities) == 2 * travel_cost(HOME, athens) + LODGING_PER_WEEK
+    assert as_played(p, cities).cost([0]) == 2 * travel_cost(HOME, athens) + LODGING_PER_WEEK
     assert p.events.lat.iat[0] == belgrade[0]  # the model's own table is untouched
 
 
@@ -91,3 +92,10 @@ def test_failed_qualifier_played_the_first_week_of_a_two_week_event():
     q = drop_unplayed_main_weeks(p, in_main=np.array([False, False]))
     assert list(q.played_weeks(0)) == [10] and list(q.played_weeks(1)) == [32]
     assert q.cost([0, 1]) == 1000
+
+
+def test_real_score_replaces_a_masters_result_with_a_later_one():
+    rows = [at_home("masters", 0, 1, mandatory=True), at_home("later", 0, 2)]
+    p = Problem(events(rows).assign(category=["M1000", "250"]), budget=1e9)
+    season = Season(p, [0, 1], 0.0, np.array([False, True]), 0, None, None)
+    assert real_score(season, np.array([10.0, 30.0])) == 30
