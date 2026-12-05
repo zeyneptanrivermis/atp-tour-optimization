@@ -13,6 +13,8 @@ Neyi kimden aldık, makalede nerede atıf verilecek. Anahtarlar `references.bib`
 
 Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliyet varsayımlarının kaynağı yoktur; makalede "varsayım" diye yazılır.
 
+| Harita kara sınırları | Natural Earth (kamu malı) | `naturalearth` | Şekil altı |
+
 ## Yöntem ve yazılım
 | Ne | Anahtar | Makalede yeri |
 |---|---|---|
@@ -26,13 +28,19 @@ Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliye
 | Jaccard benzerliği | `jaccard1912` | Duyarlılık |
 | Spearman sıra korelasyonu | `spearman1904` | 2025 sınaması |
 | NumPy, pandas, Matplotlib, pytest | `harris2020`, `mckinney2010`, `hunter2007`, `pytest` | Uygulama |
-| Oyuncuya özel tahmin (gelecek çalışma) | `klaassen2001`, `kovalchik2016` | Sınırlılıklar |
+| Mesafe sınırıyla puan–mesafe eğrisi (ε-kısıt yöntemi) | `haimes1971`, soru için `meier2025` | Yöntem, Sonuçlar |
+| Belirsizlik ve sakatlık simülasyonu (Monte Carlo) | `metropolis1949` | Yöntem, Sonuçlar |
+| 3 Masters sonucunu değiştirme kuralı (9.03.B) | `atp2025rulebook` | Model |
+| Oyuncuya özel tahmin (gelecek çalışma) | `klaassen2003`, `kovalchik2016` | Sınırlılıklar |
 
-`dantzig1957`, `robusto1957`, `jaccard1912`, `spearman1904` yöntemin adını taşıyan asıl kaynaklardır; tam metinleri okunmadı.
+`dantzig1957`, `robusto1957`, `jaccard1912`, `spearman1904`, `haimes1971`, `metropolis1949` yöntemin adını taşıyan asıl kaynaklardır; tam metinleri okunmadı. `robusto1957` için yalnız ilk sayfa (38) doğrulandı. `spearman1904` ve `kovalchik2016` sayfa aralıkları arama sonuçlarından (Crossref yalnız ilk sayfayı veriyor ya da hiç vermiyor), `easton2001` cilt numarası (LNCS 2239) genel bilgidir. `haimes1971` için Crossref yazar adı vermiyor; yazarlar genel bilgidir, göndermeden önce IEEE Xplore'dan bakılmalı.
 
 ## Meier 2025 ile ilişki
 - Bizim model ve kod, bu tez taramada bulunmadan (5 Aralık 2026) önce yazıldı. Karar değişkenleri benzer; makalede bu açıkça söylenir.
 - Tezden bir fikir alınırsa (rota haritası, güzergâh tablosu, km karşılaştırması, "puan savunma" sınırlılığı) alındığı yerde `meier2025` atfı verilir.
+- 5 Aralık'ta alınanlar: rota haritası, güzergâh tablosu, km karşılaştırması ve "puan savunma" sınırlılığı fikirleri; makalede bu dördünde `meier2025` atfı verilir.
+- Eve dönüş kuralı bizim demo çıktısındaki gözlemimizden çıktı; Meier aynı eksikliği kendi sınırlılığı olarak yazar, makalede bu not edilir.
+- Aynı gün alınan diğer fikirler: puan–mesafe ödünleşimi, turnuva sayısı sınırı, zorunlu dinlenme, gerçek ve model rotasını yan yana gösterme, etkileşimli harita. Makalede ve sunumda hepsinde `meier2025` atfı verilir. Uygulama bizimdir (tez ceza ağırlığı λ ve Plotly kullanır; biz km kısıtı ve kendi SVG haritamız).
 - Tezin haversine için gösterdiği kaynak da Robusto 1957'dir.
 
 ## Bakıldı, kullanılmadı (makalede atıf yok)
@@ -41,6 +49,7 @@ Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliye
 | GitHub: Sebastiandeklerk/Tennis-Tournament-Prediction-and-Ranking-Optimisation | Yalnız arama özetinde görüldü, kodu açılmadı |
 | arXiv 2106.09627 (turnuva programı ve yorgunluk) | Tenisle ilgili değil |
 | arXiv 2512.16865 (orienteering 2025 taraması) | Yalnız arama özetinde görüldü; ön baskı |
+| Klaassen ve Magnus 2001 (JASA, puanların bağımsızlığı) | Tahmin modeli değil; yerine 2003 makalesi atıflandı |
 | CEU 2012 iktisat tezi, PLOS ONE 2024 ATP maç istatistikleri | Yalnız arama özetinde görüldü |
 
 Bu listeden bir bilgi makaleye girerse kaynak önce okunur, sonra atıf verilir.

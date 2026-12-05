@@ -12,8 +12,9 @@ We study players ranked 31–100, for whom these two simplifications matter most
 
 1. Travel and lodging costs in money form a hard budget constraint, instead of a weighted distance penalty.
 2. The value of a tournament is the average number of points earned there in earlier seasons by players of the same ranking band, not the winner's points.
-3. Entry follows ranking cut-offs, with a separate qualifying route, and results are counted according to the ATP rulebook [@atp2025rulebook].
+3. Entry follows ranking cut-offs, with a separate qualifying route, and results are counted according to the ATP rulebook [@atp2025rulebook], including the replacement of mandatory Masters results.
 4. Plans use only information available before the season and are compared with the actual 2025 schedules of 70 players.
-5. The exact solution is compared with a greedy rule and simulated annealing [@kirkpatrick1983] on instances of growing size, and the linear relaxation gives a shadow price for the budget.
+5. The effect of uncertain results and injury is examined by Monte Carlo simulation [@metropolis1949], and the trade-off between points and distance, which Meier explores through the penalty weight [@meier2025], by the ε-constraint method [@haimes1971].
+6. The exact solution is compared with a greedy rule and simulated annealing [@kirkpatrick1983] on instances of growing size, and the linear relaxation gives a shadow price for the budget.
 
-**Methods and data.** The integer programs are solved with HiGHS [@huangfu2018]. Match and ranking data come from Jeff Sackmann [@sackmann]. We use band averages as expected points; player-specific forecasting models for tennis [@klaassen2001; @kovalchik2016] could replace them and are left as future work.
+**Methods and data.** The integer programs are solved with HiGHS [@huangfu2018]. Match and ranking data come from Jeff Sackmann [@sackmann]. We use band averages as expected points; player-specific forecasting models for tennis [@klaassen2003; @kovalchik2016] could replace them and are left as future work.
