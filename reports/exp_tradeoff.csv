@@ -1,0 +1,30 @@
+rank,max_km,km,points,events,cost,route
+45,48047,48047,353.0,7,38981,Australian Open; Madrid Masters; Roland Garros; Queen's Club; Wimbledon; Canada Masters; Us Open
+45,48878,48878,518.9,11,48576,Adelaide; Australian Open; Montpellier; Marseille; Madrid Masters; Roland Garros; s Hertogenbosch; Eastbourne; Wimbledon; Canada Masters; Us Open
+45,49708,49693,570.3,13,54110,Adelaide; Australian Open; Montpellier; Marseille; Madrid Masters; Geneva; Roland Garros; Queen's Club; Eastbourne; Wimbledon; Washington; Canada Masters; Us Open
+45,50539,50296,592.9,13,53659,Adelaide; Australian Open; Montpellier; Marseille; Madrid Masters; Geneva; Roland Garros; s Hertogenbosch; Eastbourne; Wimbledon; Canada Masters; Winston-Salem; Us Open
+45,51370,51255,638.2,14,56651,Adelaide; Australian Open; Montpellier; Marseille; Monte Carlo Masters; Barcelona; Madrid Masters; Geneva; Roland Garros; s Hertogenbosch; Eastbourne; Wimbledon; Canada Masters; Us Open
+45,52201,51972,647.7,14,56794,Adelaide; Australian Open; Montpellier; Marseille; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Halle; Wimbledon; Washington; Canada Masters; Us Open
+45,53032,52877,656.5,14,56975,Adelaide; Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Eastbourne; Wimbledon; Washington; Canada Masters; Us Open
+45,53862,53841,665.2,14,57168,Adelaide; Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Washington; Canada Masters; Winston-Salem; Us Open
+45,54693,54613,670.4,14,57323,Adelaide; Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Bastad; Canada Masters; Winston-Salem; Us Open
+45,55524,55260,674.9,14,57452,Adelaide; Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Kitzbuhel; Cincinnati Masters; Us Open
+45,56355,56311,678.4,14,58062,Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Washington; Canada Masters; Winston-Salem; Us Open; Metz
+45,57186,57083,683.6,14,58217,Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Bastad; Canada Masters; Winston-Salem; Us Open; Metz
+45,58016,57731,688.2,14,58346,Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Kitzbuhel; Cincinnati Masters; Us Open; Metz
+45,58847,58629,691.1,14,58526,Australian Open; Montpellier; Marrakech; Monte Carlo Masters; Barcelona; Rome Masters; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Kitzbuhel; Cincinnati Masters; Us Open; Metz
+45,59678,59678,693.3,14,58736,Australian Open; Montpellier; Marrakech; Monte Carlo Masters; Madrid Masters; Hamburg; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Kitzbuhel; Cincinnati Masters; Us Open; Metz
+80,48047,48047,227.2,7,38981,Australian Open; Madrid Masters; Roland Garros; Queen's Club; Wimbledon; Canada Masters; Us Open
+80,48972,48946,354.6,12,52703,Adelaide; Australian Open; Montpellier; Marseille; Madrid Masters; Geneva; Roland Garros; Queen's Club; Eastbourne; Wimbledon; Canada Masters; Us Open
+80,49897,49693,385.7,13,55253,Adelaide; Australian Open; Montpellier; Marseille; Madrid Masters; Geneva; Roland Garros; Queen's Club; Eastbourne; Wimbledon; Washington; Canada Masters; Us Open
+80,50822,50703,416.7,14,58255,Adelaide; Australian Open; Montpellier; Marseille; Barcelona; Madrid Masters; Geneva; Roland Garros; Queen's Club; Eastbourne; Wimbledon; Washington; Canada Masters; Us Open
+80,51748,51547,427.6,14,58024,Adelaide; Australian Open; Montpellier; Marseille; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Queen's Club; Wimbledon; Washington; Canada Masters; Us Open
+80,52673,52561,433.4,14,59655,Australian Open; Montpellier; Marseille; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Queen's Club; Wimbledon; Washington; Canada Masters; Cincinnati Masters; Us Open
+80,53598,53502,439.5,14,58072,Australian Open; Montpellier; Marseille; Barcelona; Madrid Masters; Geneva; Roland Garros; s Hertogenbosch; Wimbledon; Washington; Canada Masters; Us Open; Paris Masters; Metz
+80,54523,54110,441.1,14,58765,Australian Open; Montpellier; Marseille; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Washington; Canada Masters; Us Open; Paris Masters; Metz
+80,55448,55060,444.0,14,58383,Australian Open; Montpellier; Marseille; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Washington; Cincinnati Masters; Us Open; Paris Masters; Metz
+80,56373,55826,445.5,14,59108,Australian Open; Montpellier; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Washington; Cincinnati Masters; Us Open; Paris Masters; Metz
+80,57299,57196,449.0,14,58982,Australian Open; Buenos Aires; Rio de Janeiro; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Queen's Club; Wimbledon; Washington; Canada Masters; Us Open; Paris Masters; Metz
+80,58224,58184,453.1,14,59580,Australian Open; Buenos Aires; Rio de Janeiro; Monte Carlo Masters; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Washington; Canada Masters; Us Open; Paris Masters; Metz
+80,59149,59134,456.0,14,59198,Australian Open; Buenos Aires; Rio de Janeiro; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Washington; Cincinnati Masters; Us Open; Paris Masters; Metz
+80,60999,60999,458.9,14,59000,Australian Open; Buenos Aires; Rio de Janeiro; Marrakech; Barcelona; Madrid Masters; Roland Garros; s Hertogenbosch; Wimbledon; Gstaad; Washington; Cincinnati Masters; Us Open; Metz
