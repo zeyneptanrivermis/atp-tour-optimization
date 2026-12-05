@@ -31,7 +31,11 @@ document.querySelectorAll('input').forEach(c => c.addEventListener('change', () 
 
 
 def route_html(path: Path, *routes) -> None:
-    """routes: (title, problem, plan[, label of a main-draw entry]), at most two.
+    path.write_text(route_page(*routes), encoding="utf-8")
+
+
+def route_page(*routes) -> str:
+    """The map as an HTML page. routes: (title, problem, plan[, label of a main-draw entry]), at most two.
 
     Straight lines, equirectangular projection.
     """
@@ -55,11 +59,11 @@ def route_html(path: Path, *routes) -> None:
         legend.append(f'<label><input type="checkbox" data-route="r{n}" checked> '
                       f'<b style="color:{colour}">{"- -" if n else "—"}</b> {escape(title)}</label>')
     home = routes[0][1].home
-    path.write_text(f"""<!doctype html><meta charset="utf-8"><title>Tournament route</title>
+    return f"""<!doctype html><meta charset="utf-8"><title>Tournament route</title>
 <style>body{{font:14px system-ui;margin:12px;background:#fff;color:#111}}svg{{width:100%;height:85vh;cursor:grab;
 touch-action:none}}polygon{{fill:#e8e8e8}}polyline{{fill:none;stroke-width:1.2;vector-effect:non-scaling-stroke}}
 .dot{{stroke-linecap:round;vector-effect:non-scaling-stroke}}label{{margin-right:16px}}</style>
 <div>{"".join(legend)} <span>■ home. Hover a dot, scroll to zoom, drag to move.</span></div>
 <svg viewBox="-180 -85 360 145">{land}{"".join(layers)}
 <path d="M{home[1]} {-home[0]}h0" stroke="#111" stroke-width="9" style="stroke-linecap:square;vector-effect:non-scaling-stroke"><title>home</title></path></svg>
-<script>{SCRIPT}</script>""", encoding="utf-8")
+<script>{SCRIPT}</script>"""

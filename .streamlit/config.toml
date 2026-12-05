@@ -1,0 +1,10 @@
+# local use only: not reachable from the network, no usage statistics, no first-run e-mail prompt
+[server]
+address = "localhost"
+headless = true
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

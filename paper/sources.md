@@ -27,7 +27,7 @@ Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliye
 | Haversine mesafesi | `robusto1957` | Model |
 | Jaccard benzerliği | `jaccard1912` | Duyarlılık |
 | Spearman sıra korelasyonu | `spearman1904` | 2025 sınaması |
-| NumPy, pandas, Matplotlib, pytest | `harris2020`, `mckinney2010`, `hunter2007`, `pytest` | Uygulama |
+| NumPy, pandas, Matplotlib, pytest, Streamlit | `harris2020`, `mckinney2010`, `hunter2007`, `pytest`, `streamlit` | Uygulama |
 | Mesafe sınırıyla puan–mesafe eğrisi (ε-kısıt yöntemi) | `haimes1971`, soru için `meier2025` | Yöntem, Sonuçlar |
 | Belirsizlik ve sakatlık simülasyonu (Monte Carlo) | `metropolis1949` | Yöntem, Sonuçlar |
 | 3 Masters sonucunu değiştirme kuralı (9.03.B) | `atp2025rulebook` | Model |

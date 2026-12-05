@@ -1,4 +1,4 @@
-.PHONY: all test scaling demo
+.PHONY: all test scaling demo ui
 PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 all:
@@ -26,3 +26,7 @@ BUDGET ?= 60000
 HOME_CITY ?= Madrid
 demo:
 	$(PY) -m src.demo $(if $(PLAYER),--player "$(PLAYER)",--rank $(RANK) --budget $(BUDGET) --home "$(HOME_CITY)") $(ARGS)
+
+# the demo in the browser, on this computer only
+ui:
+	$(PY) -m streamlit run src/app.py

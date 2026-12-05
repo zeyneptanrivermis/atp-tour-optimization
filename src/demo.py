@@ -59,10 +59,15 @@ def save_maps(*routes) -> None:
     print(f"\nMaps: {OUT.relative_to(ROOT)}, {OUT.with_suffix('.html').relative_to(ROOT)}")
 
 
-def no_route(p: Problem) -> None:
+def no_route(p: Problem) -> str:
     free = cheapest(p)  # None: the limits alone rule every season out
-    print("\nNo route: no season satisfies the limits." if free is None
-          else f"\nNo route: the cheapest possible season costs {p.cost(free):,.0f} USD.")
+    return ("No route: no season satisfies the limits." if free is None
+            else f"No route: the cheapest possible season costs {p.cost(free):,.0f} USD.")
+
+
+def stored_scores(player_id: int) -> pd.Series:
+    """The player's row of the 2025 evaluation (scores of the real season and of the plain model plan)."""
+    return pd.read_csv(ROOT / "reports/evaluation_players.csv").set_index("player_id").loc[player_id]
 
 
 def yardstick(player_id: int, changed: bool) -> None:
@@ -72,8 +77,22 @@ def yardstick(player_id: int, changed: bool) -> None:
     if changed:
         print("No 2025 score: it is stored only for the model plan without scenario options.")
         return
-    row = pd.read_csv(ROOT / "reports/evaluation_players.csv").set_index("player_id").loc[player_id]
+    row = stored_scores(player_id)
     print(f"Scored with 2025 group averages: real season {row.real_score:.0f}, model plan {row.model_score:.0f}")
+
+
+def comparison(player, limits: dict, masters: bool = False, surface: str = None, factor: float = 1.3) -> tuple:
+    """(who, real season, model problem, model plan or None), same money and home on both sides."""
+    main_draws, outcomes = played_2025()
+    cities, home_of = homes()
+    country, home = home_of(player.player_id)
+    season = actual_season(player, home, main_draws, outcomes, cities)
+    p = replace(load_problem(player.rank, season.budget, home=home, require_masters=masters), **limits)
+    if surface:  # both sides are listed with the same expectations
+        p.events = favour_surface(p.events, surface, factor)
+        season.problem.events = favour_surface(season.problem.events, surface, factor)
+    who = f"{player.name_first} {player.name_last} ({country}, rank {player.rank})"
+    return who, season, p, milp(p)
 
 
 def compare(name: str, limits: dict, masters: bool = False, surface: str = None, factor: float = 1.3) -> int:
@@ -85,22 +104,13 @@ def compare(name: str, limits: dict, masters: bool = False, surface: str = None,
         print(f"{len(found)} players match {name!r}. Players: {', '.join(full if found.empty else full[found.index])}")
         return 1
     player = next(found.itertuples())
-    main_draws, outcomes = played_2025()
-    cities, home_of = homes()
-    country, home = home_of(player.player_id)
-    season = actual_season(player, home, main_draws, outcomes, cities)
+    who, season, p, plan = comparison(player, limits, masters, surface, factor)
     actual, real, budget = season.problem, season.events, season.budget
-    p = replace(load_problem(player.rank, budget, home=home, require_masters=masters), **limits)
-    if surface:  # both sides are listed with the same expectations
-        p.events = favour_surface(p.events, surface, factor)
-        actual.events = favour_surface(actual.events, surface, factor)
-    plan = milp(p)
-    who = f"{player.name_first} {player.name_last} ({country}, rank {player.rank})"
     # how a real main draw was entered (direct, wild card, a later ranking) is not told apart
     show(f"{who}: real 2025 season", actual, real, real_score(season, actual.events.points.to_numpy()),
          main_label="main draw")
     if plan is None:
-        no_route(p)
+        print("\n" + no_route(p))
         return 1
     assert not p.violations(plan), p.violations(plan)
     show(f"{who}: model plan, budget {budget:,.0f} USD", p, plan)
@@ -150,7 +160,7 @@ def main(argv=None):
         p.events = favour_surface(p.events, args.surface, args.surface_factor)
     plan = milp(p)
     if plan is None:
-        no_route(p)
+        print("\n" + no_route(p))
         return 1
     assert not p.violations(plan), p.violations(plan)
     title = f"Rank {args.rank}, home {args.home}, budget {args.budget:,.0f} USD"

@@ -131,6 +131,14 @@ make demo ARGS="--max-events 10 --max-zones 3 --surface Clay"
 
 ![Route for a player ranked 45 with a 60,000 USD budget](reports/figures/route_map.png)
 
+### In the browser
+
+```sh
+make ui
+```
+
+Opens at http://localhost:8501 and runs only on your computer. Plan a season (ranking, budget, home city, scenario options) or compare a studied player's real 2025 season with the model plan.
+
 ### What produces what
 
 | Module (`python -m ...`) | Output |
@@ -180,7 +188,7 @@ reports/          result tables and figures
 - S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by simulated annealing", *Science*, 1983.
 - Y. Y. Haimes, L. S. Lasdon and D. A. Wismer, *IEEE Transactions on Systems, Man, and Cybernetics*, 1971 (ε-constraint method).
 - N. Metropolis and S. Ulam, "The Monte Carlo method", *Journal of the American Statistical Association*, 1949.
-- Built with NumPy, pandas, Matplotlib and pytest.
+- Built with NumPy, pandas, Matplotlib, Streamlit and pytest.
 
 ## Attribution and license
 
