@@ -76,5 +76,9 @@ Copyright ATP Tour, Inc. Used as a reference for rules and dates; not redistribu
 
 `python3 -m src.features.expected_points` writes `data/processed/expected_points.csv` from the 2022–2024 results. It is derived from Sackmann's data and is shared under CC BY-NC-SA 4.0.
 
+## Map outlines (`data/external/`, committed)
+
+`ne_110m_land.geojson` is the 1:110m land layer of [Natural Earth](https://www.naturalearthdata.com), public domain, taken unmodified from [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) at commit `ca96624a56bd078437bca8184e78163e5039ad19`. Used only to draw route maps.
+
 ## Assumptions (not data)
 - Travel and lodging costs are assumptions, not data.
