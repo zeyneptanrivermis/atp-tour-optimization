@@ -137,7 +137,13 @@ make demo ARGS="--max-events 10 --max-zones 3 --surface Clay"
 make ui
 ```
 
-Opens at http://localhost:8501 and runs only on your computer. Plan a season (ranking, budget, home city, scenario options) or compare a studied player's real 2025 season with the model plan.
+Opens at http://localhost:8501 and runs only on your computer. It has three views:
+
+- **Plan a season:** ranking, budget, home city and scenario options; route map and itinerary.
+- **Model against reality:** a studied player's real 2025 season next to the model plan, with the 2025 scores and the tournaments that differ.
+- **How reliable is it?:** the results over all studied players and how well the 2022–2024 expectations held in 2025.
+
+The legs on the map are drawn as arcs for readability; they are not flight paths.
 
 ### What produces what
 

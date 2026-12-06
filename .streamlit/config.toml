@@ -8,3 +8,12 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#a3a000"
+backgroundColor = "#0c111d"
+secondaryBackgroundColor = "#121826"
+textColor = "#e8ebf2"
+borderColor = "#2a3349"
+baseRadius = "medium"

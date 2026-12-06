@@ -2,6 +2,7 @@
 
 Run: make ui    (or: python -m streamlit run src/app.py)
 """
+import altair as alt
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -11,9 +12,10 @@ from src.demo import comparison, itinerary, no_route, stored_scores
 from src.evaluation.season_2025 import real_score
 from src.optimization.problem import MAX_CONSECUTIVE_WEEKS, ROOT, favour_surface, load_problem
 from src.optimization.solvers import milp
-from src.visualization.interactive import route_page
+from src.visualization.interactive import MODEL, route_page
 
-PLAN, COMPARE = "Plan a season", "Compare with a real 2025 season"
+PLAN, COMPARE, TRUST = "Plan a season", "Model against reality", "How reliable is it?"
+BANDS = ("31-60", "61-100")
 
 
 def table(p, plan: list, main_label: str = "direct") -> None:
@@ -22,20 +24,18 @@ def table(p, plan: list, main_label: str = "direct") -> None:
     st.dataframe(t, hide_index=True, width="stretch", column_config={"travel_usd": money, "lodging_usd": money})
 
 
-def summary(p, plan: list, points: float) -> None:
-    for column, (label, value) in zip(st.columns(4), (("Counted expected points", f"{points:.0f}"),
-                                                     ("Tournaments", str(len(plan))),
-                                                     ("Cost (USD)", f"{p.cost(plan):,.0f}"),
-                                                     ("Distance (km)", f"{p.km(plan):,.0f}"))):
-        column.metric(label, value)
+def cards(*items) -> None:
+    """items: (label, value) or (label, value, keyword arguments of st.metric)."""
+    for column, (label, value, *more) in zip(st.columns(len(items)), items):
+        column.metric(label, value, border=True, **(more[0] if more else {}))
 
 
 def draw(*routes) -> None:
-    components.html(route_page(*routes), height=620)
+    components.html(route_page(*routes), height=480)
 
 
 def options() -> dict:
-    """The scenario settings shared by both views; all off by default."""
+    """The scenario settings shared by two views; all off by default."""
     with st.sidebar.expander("Scenario options"):
         masters = st.checkbox("Require the mandatory Masters 1000")
         weeks = st.number_input("Most consecutive weeks", 1, 12, MAX_CONSECUTIVE_WEEKS)
@@ -55,7 +55,8 @@ def options() -> dict:
 def plan_view() -> None:
     cities = pd.read_csv(ROOT / "data/manual/cities.csv").set_index("city")
     names = sorted(cities.index)
-    rank = st.sidebar.slider("Ranking at the start of the season", 31, 100, 45)
+    rank = st.sidebar.slider("Ranking at the start of the season", 31, 100, 45,
+                             help="Ranks 31-100 only. See the note above the page.")
     budget = st.sidebar.number_input("Travel and lodging budget (USD)", 0, 250_000, 60_000, step=2_500)
     home = st.sidebar.selectbox("Home city", names, index=names.index("Madrid"))
     chosen = options()
@@ -67,8 +68,9 @@ def plan_view() -> None:
     if plan is None:
         st.warning(no_route(p))
         return
-    summary(p, plan, p.points(plan))
-    draw((f"Rank {rank}, home {home}", p, plan))
+    draw((f"Best plan for rank {rank} from {home}", p, plan))
+    cards(("Counted expected points", f"{p.points(plan):.0f}"), ("Tournaments", str(len(plan))),
+          ("Cost (USD)", f"{p.cost(plan):,.0f}"), ("Distance (km)", f"{p.km(plan):,.0f}"))
     table(p, plan)
 
 
@@ -84,33 +86,106 @@ def compare_view() -> None:
     changed = chosen["limits"] or chosen["masters"] or chosen["surface"]
     scores = None if changed or plan is None else stored_scores(player.player_id)
     if scores is not None:
-        st.markdown("**Scored with 2025 group averages** (the comparison to quote)")
-        left, right = st.columns(2)
-        left.metric("Real season", f"{scores.real_score:.0f}")
-        right.metric("Model plan", f"{scores.model_score:.0f}")
+        gap = round(scores.model_score) - round(scores.real_score)
+        cards(("Real season, 2025 score", f"{scores.real_score:.0f}"),
+              ("Model plan, 2025 score", f"{scores.model_score:.0f}", {"delta": f"{gap:+d} against real"}))
+        verdict = "the same as" if gap == 0 else f"{abs(gap)} points {'above' if gap > 0 else 'below'}"
+        st.markdown(f"#### The model's plan scores {verdict} the real season.")
+        st.caption("Both are scored with the 2025 average points of each event's group, not with match results.")
     elif changed:
         st.info("No 2025 score: it is stored only for the model plan without scenario options.")
-    st.caption("The expected points below (2022-2024) are what the model maximises, so they favour the model.")
+
     routes = [("Real 2025 season", actual, real, "main draw")]
     if plan is None:
         st.warning(no_route(p))
-    else:
-        routes.append(("Model plan", p, plan))
-    draw(*routes)
-    st.markdown("#### Real 2025 season")
-    summary(actual, real, real_score(season, actual.events.points.to_numpy()))
-    table(actual, real, "main draw")
-    if plan is not None:
-        st.markdown(f"#### Model plan, same budget ({season.budget:,.0f} USD) and home")
-        summary(p, plan, p.points(plan))
+        draw(*routes)
+        table(actual, real, "main draw")
+        return
+    draw(*routes, ("Model plan", p, plan))
+
+    st.markdown(f"#### What differs, for the same {season.budget:,.0f} USD and home city")
+    mine, theirs = set(p.events.key.iloc[plan]), set(actual.events.key.iloc[real])
+    cards(*((label, f"{new:,.0f}", {"delta": f"{new - old:+,.0f} against real", "delta_color": "off"})
+            for label, new, old in (("Model: tournaments", len(plan), len(real)),
+                                    ("Model: cost (USD)", p.cost(plan), season.budget),
+                                    ("Model: distance (km)", p.km(plan), actual.km(real)))))
+    for column, (title, keys) in zip(st.columns(3), (("Only the real season", theirs - mine),
+                                                     ("In both", theirs & mine),
+                                                     ("Only the model plan", mine - theirs))):
+        with column.container(border=True):
+            st.markdown(f"**{title} ({len(keys)})**")
+            st.write(", ".join(sorted(keys)) or "none")
+
+    st.caption("In the tables, expected points come from 2022-2024. The model maximises them, so they favour it.")
+    left, right = st.tabs(["Real 2025 itinerary", "Model itinerary"])
+    with left:
+        st.write(f"{real_score(season, actual.events.points.to_numpy()):.0f} counted expected points")
+        table(actual, real, "main draw")
+    with right:
+        st.write(f"{p.points(plan):.0f} counted expected points")
         table(p, plan)
+
+
+def against_diagonal(data: pd.DataFrame, x: str, y: str, x_title: str, y_title: str, name: str) -> None:
+    """Scatter with the line y = x, equal scales on both axes."""
+    top = float(data[[x, y]].max().max()) * 1.05
+    scale = alt.Scale(domain=[0, top])
+    points = alt.Chart(data).mark_circle(size=80, color=MODEL, opacity=0.85).encode(
+        x=alt.X(x, type="quantitative", title=x_title, scale=scale),
+        y=alt.Y(y, type="quantitative", title=y_title, scale=scale),
+        tooltip=[name, alt.Tooltip(x, type="quantitative", format=".0f"),
+                 alt.Tooltip(y, type="quantitative", format=".0f")])
+    line = alt.Chart(pd.DataFrame({"v": [0, top]})).mark_line(color="#9aa3b8", strokeDash=[4, 4]).encode(
+        x="v:Q", y="v:Q")
+    st.altair_chart(line + points, use_container_width=True)
+
+
+def trust_view() -> None:
+    summary = pd.read_csv(ROOT / "reports/evaluation_summary.csv").set_index(["variant", "measure"])
+    players = pd.read_csv(ROOT / "reports/evaluation_players.csv").dropna(subset=["model_score"])
+    groups = pd.read_csv(ROOT / "reports/evaluation_groups.csv").query("route == 'direct'")
+
+    st.markdown("#### The solver is exact. Its inputs are estimates.")
+    st.write("For the model as stated, the integer program returns a proven optimum, and on 40 small random "
+             "cases it matches trying every possible plan. That says nothing about how well expected points "
+             "predict a real season. The numbers below do.")
+
+    for band, column in zip(BANDS, st.columns(2)):
+        s = summary[band]
+        with column:
+            st.markdown(f"### Ranks {band.replace('-', ' to ')}")
+            n = len(players[players.band == band])
+            st.metric("Players where the model plan scores higher than the real season",
+                      f"{s['base', 'model_higher_score']:.0f} of {n}", border=True)
+            st.write(f"If 250s and 500s are not split by field strength: "
+                     f"{s['no_strength_split', 'model_higher_score']:.0f} of {n}.")
+            against_diagonal(players[players.band == band], "real_score", "model_score", "Real season score",
+                             "Model plan score", "name")
+            st.caption("One dot per player. Above the dashed line the model plan scores higher.")
+            st.metric("Typical (median) change of an event group's points, 2022-2024 to 2025",
+                      f"{s['base', 'group_median_abs_change_pct']:.0f}%", border=True)
+            st.write(f"Rank correlation between the two: {s['base', 'group_spearman']:.2f} (1 is a perfect order).")
+            against_diagonal(groups[groups.band == band], "expected_2022_2024", "mean_2025",
+                             "Expected from 2022-2024", "Average in 2025", "group")
+            st.caption("One dot per event group, direct entry. On the line the expectation held exactly.")
+
+    st.markdown("""#### Read with care
+- The scores are group averages, not match results. They do not show what a player would have earned.
+- Real seasons include tour-level events only. A gap filled with a Challenger is priced as a flight home.
+- Travel and lodging prices are assumptions.""")
 
 
 st.set_page_config(page_title="ATP Tour Route Optimization", layout="wide")
 st.title("ATP Tour Route Optimization")
-st.caption("The 2025 season of a player ranked 31-100. Travel and lodging prices are assumptions.")
-view = st.sidebar.radio("View", [PLAN, COMPARE])
+st.write("Which 2025 tournaments should a player ranked 31 to 100 play, within a travel budget?")
+with st.expander("Why only ranks 31 to 100? There is no rank 1 here"):
+    st.markdown("""- The top 30 are bound by ATP commitment rules on which events to play. The model does not include them.
+- Expected points were estimated only from players ranked 31 to 60 and 61 to 100. Using them for a top player would give meaningless results.
+- Travel and lodging prices are assumptions, not measured costs.""")
+view = st.radio("View", [PLAN, COMPARE, TRUST], horizontal=True, label_visibility="collapsed")
 if view == PLAN:
     plan_view()
-else:
+elif view == COMPARE:
     compare_view()
+else:
+    trust_view()

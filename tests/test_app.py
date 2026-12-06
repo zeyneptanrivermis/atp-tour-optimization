@@ -22,7 +22,15 @@ def test_plan_view_shows_a_route_and_explains_a_budget_that_is_too_small():
 
 def test_compare_view_quotes_the_2025_scores_only_for_the_plain_plan():
     at = app()
-    at.sidebar.radio[0].set_value("Compare with a real 2025 season").run()
-    assert not at.exception and {"Real season", "Model plan"} <= set(metrics(at)) and len(at.dataframe) == 2
+    at.radio[0].set_value("Model against reality").run()
+    assert not at.exception and {"Real season, 2025 score", "Model plan, 2025 score"} <= set(metrics(at)) and len(at.dataframe) == 2
     at.sidebar.checkbox[0].check().run()
-    assert not at.exception and "Real season" not in metrics(at)
+    assert not at.exception and "Real season, 2025 score" not in metrics(at)
+
+
+def test_reliability_view_reports_both_bands_from_the_result_files():
+    at = app()
+    at.radio[0].set_value("How reliable is it?").run()
+    assert not at.exception
+    values = [m.value for m in at.metric]
+    assert "25 of 30" in values and "7 of 37" in values
