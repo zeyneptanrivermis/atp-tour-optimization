@@ -159,7 +159,7 @@ Slams & MILP & 6/6 & 0 & 0\\
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:scaling} and Table~\ref{tab:scaling} show the synthetic instances. The MILP is optimal on every instance up to 500 tournaments (median 22~s). At 1000 tournaments it reaches the 60~s limit on two of three instances, at most 1.2\% below its upper bound; about 11 of its 77~s are spent building the model in Python. Neither heuristic beat the MILP in any of the 210 runs; their median gap to the upper bound is 4--7\% from 120 tournaments on, and giving annealing $400n$ iterations changes little. This holds for our simple implementations and is not a claim about metaheuristics in general.
+Figure~\ref{fig:scaling} and Table~\ref{tab:scaling} show the synthetic instances. The MILP is optimal on every instance up to 500 tournaments (median 22~s). At 1000 tournaments it reaches the 60~s limit on two of three instances, at most 1.2\% below its upper bound; about 11 of its 77~s are spent building the model in Python. Neither heuristic beat the MILP in any of the 210 runs; their median gap to the upper bound is 4.2--6.5\% at 500 and 1000 tournaments, and giving annealing $400n$ iterations changes little. This holds for our simple implementations and is not a claim about metaheuristics in general.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{scaling.pdf}
@@ -182,7 +182,7 @@ $n$ & MILP s & Optimal & Greedy \% & SA 20k \% & SA $400n$ \%\\
 \end{table}
 
 \subsection{Budget, distance and a sample plan}
-Figure~\ref{fig:route} shows the plan for a player ranked 45 with 60,000 USD: 14 tournaments, 693 expected points, 58,736 USD and 59,678 km. The cheapest season that includes the four Grand Slams costs 29,358 USD, and 68,582 USD if the mandatory Masters are also required. Figure~\ref{fig:budget}a shows the expected points against the budget. If the Masters are required, a budget of 70,000 USD costs rank 45 about 26\% of its points (775 instead of 572) and rank 80 about 28\% (514 instead of 372); at 90,000 USD there is no difference, and above about 88,000 USD more money buys nothing because the counting limit binds.
+Figure~\ref{fig:route} shows the plan for a player ranked 45 with 60,000 USD: 14 tournaments, 693 expected points, 58,736 USD and 59,678 km. The cheapest season that includes the four Grand Slams costs 29,358 USD, and 68,582 USD if the mandatory Masters are also required. Figure~\ref{fig:budget}a shows the expected points against the budget. If the Masters are required, a budget of 70,000 USD costs rank 45 about 26\% of its points (775 instead of 572) and rank 80 about 28\% (514 instead of 372); at 90,000 USD there is no difference, and above about 90,000 USD (92,500 for rank 80) more money buys nothing because the counting limit binds.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{route_map.pdf}
@@ -200,7 +200,7 @@ Distance buys little at the margin. For rank 45 with 60,000 USD (Figure~\ref{fig
 \end{figure*}
 
 \subsection{Sensitivity to the assumptions}
-Table~\ref{tab:sens} changes one assumption at a time for ranks 45 and 80 with 60,000 USD. Lodging matters most: 30\% cheaper lodging gives about 18\% more points, 30\% dearer lodging 12--13\% fewer. Travel prices change the points by at most 6\%. A limit of 10 tournaments, a cap used in \cite{meier2025}, costs about 24\%; the other limits cost little. Even where the points hardly change, the route can change a lot (last column), because many tournaments have almost the same expected points. We also tested a 30\% points bonus on one surface; it raises the points by 17--19\% by construction and changes the route (overlap 0.3--0.8). It is an input, not an estimate: a player's surface edge in 2022--2023 shows no clear carry-over to 2024 (correlation 0.04 over 74 player-surface pairs, a small and noisy check). The routes are also sensitive to a modelling choice: if 250s and 500s are not split into strong and weak fields, the overlap with the base route is 0.27--0.58 for rank 45 and 0.55--0.87 for rank 80, and for rank 45 with 60,000 USD the plan built with the split scores 640 points under the values without the split, against 651 for the best plan there.
+Table~\ref{tab:sens} changes one assumption at a time for ranks 45 and 80 with 60,000 USD. Lodging matters most: 30\% cheaper lodging gives about 18\% more points, 30\% dearer lodging 12--13\% fewer. Travel prices change the points by at most 6\%. A limit of 10 tournaments, a cap used in \cite{meier2025}, costs about 24\%; the other limits cost little. Even where the points hardly change, the route can change a lot (last column), because many tournaments have almost the same expected points. We also tested a 30\% points bonus on one surface; it raises the points by 17--19\% by construction and changes the route (overlap 0.33--0.75). It is an input, not an estimate: a player's surface edge in 2022--2023 shows no clear carry-over to 2024 (correlation 0.04 over 74 player-surface pairs, a small and noisy check). The routes are also sensitive to a modelling choice: if 250s and 500s are not split into strong and weak fields, the overlap with the base route is 0.27--0.58 for rank 45 and 0.55--0.87 for rank 80, and for rank 45 with 60,000 USD the plan built with the split scores 640 points under the values without the split, against 651 for the best plan there.
 \begin{table}[t]
 \centering\footnotesize
 \caption{Change in expected points (\%) and lowest route overlap (Jaccard) when one assumption changes.}\label{tab:sens}
@@ -208,14 +208,14 @@ Table~\ref{tab:sens} changes one assumption at a time for ranks 45 and 80 with 6
 \toprule
 Change & Rank 45 & Rank 80 & Overlap\\
 \midrule
-Lodging $-$30\% / $+$30\% & $+$17.5 / $-$11.7 & $+$18.0 / $-$12.9 & 0.6\\
-Fixed travel $-$30\% / $+$30\% & $+$1.8 / $-$1.9 & $+$1.0 / $-$3.6 & 0.4\\
-Per-km cost $-$30\% / $+$30\% & $+$4.5 / $-$5.7 & $+$6.0 / $-$6.0 & 0.7\\
-Flight home 2 wk / never & 0.0 / $+$0.4 & $-$2.3 / $+$1.0 & 0.6\\
-Rest limit $L=2$ / 3 & $-$4.9 / $-$0.6 & $-$2.2 / 0.0 & 0.4\\
-At most 10 tournaments & $-$24.2 & $-$24.5 & 0.6\\
-Time zones $\le 3$ & $-$1.1 & 0.0 & 0.4\\
-Home city (3 others) & $-$0.6 to 0.0 & $-$1.7 to $+$0.3 & 0.6\\
+Lodging $-$30\% / $+$30\% & $+$17.5 / $-$11.7 & $+$18.0 / $-$12.9 & 0.55\\
+Fixed travel $-$30\% / $+$30\% & $+$1.8 / $-$1.9 & $+$1.0 / $-$3.6 & 0.45\\
+Per-km cost $-$30\% / $+$30\% & $+$4.5 / $-$5.7 & $+$6.0 / $-$6.0 & 0.71\\
+Flight home 2 wk / never & 0.0 / $+$0.4 & $-$2.3 / $+$1.0 & 0.65\\
+Rest limit $L=2$ / 3 & $-$4.9 / $-$0.6 & $-$2.2 / 0.0 & 0.40\\
+At most 10 tournaments & $-$24.2 & $-$24.5 & 0.60\\
+Time zones $\le 3$ & $-$1.1 & 0.0 & 0.40\\
+Home city (3 others) & $-$0.6 to 0.0 & $-$1.7 to $+$0.3 & 0.56\\
 \bottomrule
 \end{tabular}
 \end{table}
