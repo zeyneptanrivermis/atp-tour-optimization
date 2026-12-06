@@ -1,4 +1,4 @@
-.PHONY: all test scaling demo ui
+.PHONY: all test scaling demo ui paper
 PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 all:
@@ -30,3 +30,6 @@ demo:
 # the demo in the browser, on this computer only
 ui:
 	$(PY) -m streamlit run src/app.py
+
+paper:
+	cd paper && latexmk -pdf -interaction=nonstopmode main.tex

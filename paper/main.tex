@@ -1,0 +1,281 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../reports/figures/}}
+
+\begin{document}
+
+\title{Budget-Constrained Tournament Route Planning for ATP Tour Players Ranked 31--100}
+
+\author{\IEEEauthorblockN{Zeynep Tanrıvermiş}
+\IEEEauthorblockA{Department of Computer Engineering, Akdeniz University\\
+CSE 413 Optimization Theory and Applications}}
+
+\maketitle
+
+\begin{abstract}
+A professional tennis player ranked 31--100 pays for his or her own travel and lodging and must choose, from a fixed calendar, which tournaments to enter. We model this choice for the 2025 ATP season as a 0-1 integer linear program on an acyclic graph of tournaments. The model maximizes the expected ranking points that count under the ATP rulebook, including the replacement of Masters 1000 results, subject to a money budget, rest limits, entry rules and the cost of flying home between distant events. Expected points are averages of 2022--2024 results by ranking band, tournament group and entry route. We solve the model exactly with HiGHS and compare it with a greedy rule and simulated annealing. The exact solver is optimal in all 14 test scenarios in under one second, and on synthetic instances up to 500 tournaments (median 22 s); neither heuristic ever beat it. We then compare the plans with the real 2025 schedules of 70 players, giving the model the money each player actually spent. For ranks 31--60 the model scores higher for 25 of 30 players, but only 11 of 30 under a coarser yardstick; for ranks 61--100 it scores higher for only 7 of 37. The optimizer is therefore reliable, while the expected points it relies on are the weak link.
+\end{abstract}
+
+\begin{IEEEkeywords}
+integer linear programming, route planning, sports analytics, tennis
+\end{IEEEkeywords}
+
+\section{Introduction}
+Professional tennis players are independent contractors. They pay for their own flights, lodging and coaching, and they choose which tournaments to enter from a calendar that the ATP fixes before the season starts. Their ranking, which decides entry and seeding in later tournaments, is the sum of the points they earn at a limited number of results \cite{atp2025rulebook}. For players outside the top 30 the choice is hard: money is limited, tournaments in the same week exclude each other, long runs of weeks are tiring, and a trip to another continent costs a lot of money and several days.
+
+This paper treats the choice as an optimization problem. We plan the 2025 season of one player ranked 31--100 and maximize the expected ranking points that count, within a budget for travel and lodging. Our contributions are:
+\begin{itemize}
+\item a 0-1 integer linear program on the tournament calendar that includes the ATP counting rule with the replacement of Masters 1000 results, entry by ranking cut-off or qualifying, rest limits, and the cost of flying home between distant events (Section~III);
+\item expected points for each tournament that are estimated from 2022--2024 results by ranking band and entry route, so that the plan uses only information available before the season (Section~V);
+\item a comparison of the exact solution with a greedy rule and simulated annealing, on 14 scenarios and on synthetic instances of up to 1000 tournaments (Section~VI);
+\item a test of the plans against the real 2025 schedules of 70 players, with the same money for both. The result is mixed, and we report it as it is.
+\end{itemize}
+The code reproduces every number and figure in the paper, and a small web interface lets one try a player and compare the plan with a real season; its interactive route map follows an idea of Meier \cite{meier2025}.
+
+\section{Related Work}
+\textbf{Routing with profits.} Choosing which locations to visit, and in what order, to collect as much value as possible under a travel limit is the orienteering problem \cite{golden1987}. Surveys cover its variants, solution methods and applications \cite{vansteenwegen2011,gunawan2016}, and it belongs to the wider family of travelling salesman problems with profits, where not every vertex has to be visited \cite{feillet2005}. In our problem a tournament is a vertex with a profit, its expected ranking points.
+
+\textbf{Constrained paths.} Tournaments have fixed dates, so travel is possible only forward in time and the graph is acyclic. The model is therefore a longest path in a directed acyclic graph with side constraints, closely related to shortest path problems with resource constraints \cite{irnich2005,pugliese2013}. Here the resources are money, consecutive weeks of play and the number of results that count. Selecting non-overlapping activities with fixed times is also the subject of interval scheduling \cite{kolen2007}.
+
+\textbf{Sport scheduling.} Operations research in sport has a large literature on timetabling \cite{kendall2010}, for example the travelling tournament problem, which builds league schedules while limiting team travel \cite{easton2001}. These models schedule a competition from the organizer's side. We take the side of a single athlete who selects from a calendar that is already fixed.
+
+\textbf{Tennis tournament selection.} Du Bois and Heyndels study which factors determine the tournament entry decisions of professional players \cite{dubois2009}; their work is empirical, not prescriptive. The closest work to ours is the master's thesis of Meier \cite{meier2025}, which also uses binary variables for the chosen tournaments and the transitions between them. It maximizes ranking points minus a weighted travel distance, limits a season to 18 tournaments, requires at least seven days between events, and compares the results with the 2024 schedules of three top-10 players. It values each tournament at the points awarded to its winner and assumes that the player may enter any event. The idea of a points--distance trade-off, a cap on the number of tournaments, a rest rule and the side-by-side comparison with a real schedule come from that thesis; our implementations are our own.
+
+We study players ranked 31--100, for whom these simplifications matter most, and differ in the following ways. (1) Costs in money form a hard budget constraint instead of a weighted distance penalty. (2) The value of a tournament is the average number of points earned there in earlier seasons by players of the same ranking band, not the winner's points. (3) Entry follows ranking cut-offs with a separate qualifying route, and results are counted as in the rulebook \cite{atp2025rulebook}, including the replacement of Masters results. (4) Plans use only information available before the season and are compared with the real 2025 schedules of 70 players. (5) Uncertainty and injury are examined by Monte Carlo simulation \cite{metropolis1949}, and the points--distance trade-off by the $\varepsilon$-constraint method \cite{haimes1971}. (6) The exact solution is compared with a greedy rule and simulated annealing \cite{kirkpatrick1983} on instances of growing size. Player-specific forecasting models for tennis \cite{klaassen2003,kovalchik2016} could replace our band averages and are future work.
+
+\section{Problem Formulation}
+\subsection{Setting}
+A player ranked 31--100 plans one season. Each tournament entry $i\in N$ is a pair of a tournament and an entry route (direct acceptance or qualifying), offered only if the ranking allows that route. It has a start week $s_i$, an end week $e_i$, a lodging cost $\ell_i$ and an expected ranking gain $r_i$ (Section~V-B). Add a source $s$ and a sink $e$ for the start and end of the season. An arc $(i,j)\in A$ exists when $s_j\ge e_i$, that is, when $j$ starts after $i$ ends. Its cost $c_{ij}$ is the air travel between the two cities, $400+0.20\,d$ USD for $d$ km and 0 within a city. If three or more weeks lie between the events, the player is assumed to fly home and out again, and $c_{ij}$ is the cost of both flights. The graph is acyclic, so a route is a path from $s$ to $e$ and no subtour constraints are needed.
+
+\subsection{Ranking rule}
+The ATP counts a fixed number of results per player \cite{atp2025rulebook}. Let $M$ be the mandatory Masters~1000 events, $O$ the ``other'' results (all entries except the mandatory ones that the player enters directly), and $K=7+n$ the number of other results that count, where $n$ is the number of mandatory events without direct entry. A result in $M$ may be replaced by a later 500 or 250 result, at most three times; the replacing result then needs no slot. Let $Q\subseteq O$ be the 500 and 250 entries that can replace one.
+
+\subsection{Decision variables}
+All variables are binary unless stated:
+$x_i=1$ if entry $i$ is played; $y_{ij}=1$ if the player travels from $i$ to $j$ (with $s$ and $e$ as ends); $w_j=1$ if the other result $j\in O$ counts; $u_i=1$ if the Masters result $i\in M$ is replaced; $v_j=1$ if $j\in Q$ replaces one; $z_t\in[0,1]$ marks week $t$ as played.
+
+\subsection{Model}
+\begin{align}
+\max\;& \sum_{i\notin O} r_i x_i+\sum_{j\in O} r_j w_j-\sum_{i\in M} r_i u_i \label{eq:obj}\\
+\text{s.t. }& \textstyle\sum_{j} y_{sj}=1,\quad \sum_{i} y_{ie}=1 \label{eq:flow1}\\
+& \textstyle\sum_{i} y_{ik}=x_k=\sum_{j} y_{kj}\quad \forall k\in N \label{eq:flow2}\\
+& \textstyle\sum_{(i,j)\in A} c_{ij}\,y_{ij}+\sum_{i} \ell_i x_i\le B \label{eq:budget}\\
+& x_i=1\quad \forall i\in R \label{eq:req}\\
+& z_t\ge \textstyle\sum_{i:\,t\in W_i} x_i,\quad z_t\ge x_i\;\;(t\in P_i) \label{eq:z}\\
+& \textstyle\sum_{t'=t}^{t+L} z_{t'}\le L\quad \forall t \label{eq:fatigue}\\
+& w_j\le x_j,\quad u_i\le x_i,\quad v_j\le w_j \label{eq:link}\\
+& \textstyle\sum_{j\in O} w_j-\sum_{j\in Q} v_j\le K \label{eq:slots}\\
+& \textstyle\sum_{i\in M} u_i\le 3,\quad \sum_{j\in Q} v_j\le 3 \label{eq:three}\\
+& \textstyle\sum_{j\in Q:\,s_j\le\tau} v_j\le\sum_{i\in M:\,e_i\le\tau} u_i\quad \forall \tau \label{eq:hall}
+\end{align}
+The objective~\eqref{eq:obj} is the expected points that count. Constraints \eqref{eq:flow1}--\eqref{eq:flow2} make the chosen entries a single path, so no two of them overlap. The budget \eqref{eq:budget} covers travel and lodging. The set $R$ in \eqref{eq:req} holds the Grand Slams the player can enter directly (and, in one scenario, the mandatory Masters 1000 events). Let $W_i$ be the weeks entry $i$ occupies and $P_i\subseteq W_i$ the weeks actually played: \eqref{eq:z}--\eqref{eq:fatigue} allow at most $L$ played weeks in any $L+1$ consecutive weeks. Constraint \eqref{eq:slots} is the counting limit, \eqref{eq:three} the replacement limit, and \eqref{eq:hall} says that a replacing result can only be used after as many Masters events have ended. Optional limits on the number of entries, the distance flown, and the time zones crossed between back-to-back events are added in the same way.
+
+Any number of events may be played; only $K$ of the other results count. An event that does not count can still pay off, because the flight-home rule breaks the triangle inequality: a cheap extra stop can avoid a return flight. This is why $w_j$ is separate from $x_j$.
+
+\subsection{Problem class}
+The model is a 0-1 integer linear program: a linear objective and linear constraints over binary variables (plus the continuous $z_t$, whose smallest feasible value in \eqref{eq:z} is 0 or 1, so it can be taken binary). With non-overlapping events and no travel cost it reduces to the 0-1 knapsack problem, with lodging as weight, so it is NP-hard. The closest known routing problem is the orienteering problem \cite{golden1987}. The calendar helps: the graph is acyclic, so no subtour constraints are needed.
+
+\subsection{Tie-breaking}
+Many entries have equal expected points, so the optimum is rarely unique. We solve in two stages: first \eqref{eq:obj}, then the cheapest plan whose points equal the optimum.
+
+\section{Method}
+\subsection{Exact solution}
+The problem has the structure of a longest path in a directed acyclic graph with side constraints. The flow constraints alone have an integral polyhedron, and the budget, rest and counting constraints are the side constraints that make the problem hard. A mixed-integer solver fits this structure: it works on the linear relaxation and branches only where the relaxation is fractional. We build the model with the HiGHS solver \cite{huangfu2018}, which solves it by branch and cut, with a relative optimality gap of zero.
+
+Because many tournaments have the same expected points, the optimum is rarely unique. The solver therefore works in two stages: it first maximizes \eqref{eq:obj}, then minimizes the total cost among the plans whose points equal the optimum. The linear relaxation of the first stage also gives an upper bound, and the dual value of the budget row \eqref{eq:budget} is a shadow price: the expected points that one more dollar would buy in the relaxation.
+
+\subsection{Baselines}
+We compare the exact solution with two simple methods that do not use a solver.
+
+\textit{Greedy.} Start with the required events. Repeatedly add the feasible event with the largest ratio of extra counted points to extra route cost, the ratio rule known from the knapsack problem \cite{dantzig1957}, and stop when none improves the plan. Greedy gives up when the required events alone exceed the budget.
+
+\textit{Simulated annealing} \cite{kirkpatrick1983}. Start from the greedy plan. A move adds, removes or swaps one optional event, with probabilities 0.4, 0.2 and 0.4; an infeasible neighbour is rejected, so no penalty term is needed. A worse plan is accepted with the usual Metropolis probability \cite{metropolis1949} on the change in counted points. The temperature falls geometrically from 10 to 0.01 over 20,000 iterations. The best plan seen, ordered by points and then by lower cost, is returned. An added event that neither raises the points nor lowers the cost is rejected, so the search does not fill the budget with useless events.
+
+Both heuristics are simple baselines. They are not tuned, and the comparison says nothing about better metaheuristics.
+
+\subsection{Checking the implementation}
+Every plan from every method is checked by a separate function that tests each rule directly from the tables (overlap, budget, rest, required events, entry, counting, distance and time-zone limits). On 40 random instances of 9 tournaments, the MILP matches the best of all $2^9$ plans, in points and in cost among the best plans; this is repeated with the counting limit binding and with Masters replacements. A 5-tournament example solved by hand and a recomputation of a real MILP plan from hand-made tables are part of the 78 automated tests.
+
+\subsection{Other analyses}
+The trade-off between points and distance uses the $\varepsilon$-constraint method \cite{haimes1971}: we bound the kilometres flown, solve for the most points, and then take the shortest plan with that value. Distances are great-circle (haversine) distances \cite{robusto1957}. Route similarity is the Jaccard index \cite{jaccard1912} of the sets of tournaments, and the stability of group averages is measured by Spearman's rank correlation \cite{spearman1904}. Uncertainty is studied by Monte Carlo simulation: results are drawn at random from earlier seasons, and an injury may remove the following weeks.
+
+\section{Experimental Setup}
+\subsection{Data}
+Match results, qualifying results, rankings and players come from Sackmann's open ATP data \cite{sackmann}. The 2025 calendar (59 tournaments: 4 Grand Slams, 9 Masters 1000, 16 ATP 500 and 30 ATP 250) was entered by hand from the ATP's published calendar, and the point tables and counting rules from the 2025 rulebook \cite{atp2025rulebook}. Planning reads only results up to 2024 and the pre-season calendar and rules; 2025 results are used only to evaluate the plans. The original Sackmann repository was not available when we checked (December 2026), so the files come from an archive copy with fixed checksums; the repository documents this. Only tour-level events appear; Challenger events are not modelled.
+
+\subsection{Expected points}
+The expected points $r_i$ of an entry are the mean points earned in 2022--2024 by players of the same ranking band (31--60 or 61--100) at tournaments of the same group. A group is a category with its draw size; 250s and 500s are further split into strong and weak fields. Direct entry and qualifying are estimated separately, and the qualifying value is capped at the direct one, because missing the cut-off should not be an advantage. A player enters directly if the season-start ranking reaches the cut-off of the previous season, and otherwise through qualifying, which every player in the range is assumed to be able to enter.
+
+\subsection{Assumptions}
+Costs are assumptions, not data (Table~\ref{tab:assume}); Section~VI-C varies them. Travel covers the player and one coach.
+\begin{table}[t]
+\centering\small
+\caption{Assumptions and parameters.}\label{tab:assume}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Travel per leg & 400 USD + 0.20 USD/km (0 in one city)\\
+Lodging & 2,000 USD per tournament week\\
+Flight home & after 3 or more free weeks between events\\
+Qualifying & Grand Slam: one more week; else 2 nights\\
+Rest limit $L$ & at most 4 played weeks in any 5\\
+Counting slots $K$ & $7+n$ (rulebook 9.03.B)\\
+Replaced Masters & at most 3\\
+Home city & Madrid (capital of the player's country in\\
+& the 2025 comparison)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scenarios and parameters}
+The method comparison uses 14 scenarios: players ranked 45 and 80, with the Grand Slams required and budgets of 45, 60, 75 and 90 thousand USD, and with the mandatory Masters 1000 events also required and budgets of 70, 80 and 90 thousand USD. The MILP has a time limit of 60 s per stage. Simulated annealing runs with 10 seeds per scenario. The scaling experiment uses synthetic instances with 60 to 1000 tournaments, three per size, with 3--5 tournaments per week, random locations, points equal to the duration in weeks times a random number between 20 and 60, and a budget and counting limit in proportion to the size. There, annealing runs with 20,000 iterations (10 seeds) and with $400n$ iterations (3 seeds).
+
+\subsection{Comparison with real 2025 schedules}
+For each of 70 players ranked 31--100 at the start of 2025 (30 and 40 per band) we rebuild the real schedule from the 2025 results and price it with our cost model, with the capital of the player's country as the home city. The model plan gets exactly this amount as its budget. Both seasons are then scored with the same yardstick: the 2025 average points of each event's group for the player's band and entry route, counted by the same rule. The score is not what the player would have earned by following the plan.
+
+\subsection{Hardware and software}
+All runs used one MacBook Air (Apple M5, 10 cores, 24 GB) with Python 3.9, HiGHS 1.16.0 (highspy), NumPy 2.0.2 and pandas 2.3.3 \cite{harris2020,mckinney2010}, figures with Matplotlib \cite{hunter2007}, tests with pytest \cite{pytest}, the interface with Streamlit \cite{streamlit} and Altair \cite{vanderplas2018}, and default solver settings. Times are for this machine. The code, available at \url{https://github.com/zeyneptanrivermis/atp-tour-optimization}, reproduces every number and figure: about 15 minutes for the main results and 45 minutes for the scaling experiment, with the commands in its README. The study players are those ranked 31--100; the code excludes the top 30 on purpose, because they are bound by commitment rules that the model does not contain.
+
+\section{Results and Discussion}
+\subsection{Exact solution against baselines}
+Table~\ref{tab:methods} shows the 14 scenarios. The MILP is optimal in all of them with a median time of 0.4~s. Greedy reaches the optimum in 2 of 14. Simulated annealing reaches it in 107 of 140 runs and its seed matters: in seven of the eight scenarios where only the Grand Slams are required, the number of seeds out of 10 that find the optimum ranges from 2 to 8. When the mandatory Masters are also required, annealing is optimal in all 60 runs. Greedy and, since it starts from greedy, annealing give up when the required events already exceed the budget.
+\begin{table}[t]
+\centering\footnotesize
+\caption{Gap to the optimum (\%) in 14 scenarios.}\label{tab:methods}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Required & Method & Optimal & Mean gap & Worst gap\\
+\midrule
+Slams & MILP & 8/8 & 0 & 0\\
+(8) & Greedy & 0/8 & 7.1 & 12.0\\
+& Annealing & 47/80 & 0.92 & 4.25\\
+Slams & MILP & 6/6 & 0 & 0\\
++ Masters (6) & Greedy & 2/6 & 1.2 & 2.8\\
+& Annealing & 60/60 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:scaling} and Table~\ref{tab:scaling} show the synthetic instances. The MILP is optimal on every instance up to 500 tournaments (median 22~s). At 1000 tournaments it reaches the 60~s limit on two of three instances, at most 1.2\% below its upper bound; about 11 of its 77~s are spent building the model in Python. Neither heuristic beat the MILP in any of the 210 runs; their median gap to the upper bound is 4--7\% from 120 tournaments on, and giving annealing $400n$ iterations changes little. This holds for our simple implementations and is not a claim about metaheuristics in general.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{scaling.pdf}
+\caption{Solve time and gap to the MILP bound against instance size (synthetic instances, three per size).}\label{fig:scaling}
+\end{figure*}
+\begin{table}[t]
+\centering\footnotesize
+\caption{Scaling: median over three instances per size.}\label{tab:scaling}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & MILP s & Optimal & Greedy \% & SA 20k \% & SA $400n$ \%\\
+\midrule
+60 & 0.5 & 3/3 & 1.4 & 0 & 0\\
+120 & 1.5 & 3/3 & 9.1 & 5.7 & 6.6\\
+200 & 3.5 & 3/3 & 4.4 & 2.9 & 2.2\\
+500 & 22 & 3/3 & 6.5 & 5.5 & 4.2\\
+1000 & 77 & 1/3 & 5.1 & 5.1 & 5.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Budget, distance and a sample plan}
+Figure~\ref{fig:route} shows the plan for a player ranked 45 with 60,000 USD: 14 tournaments, 693 expected points, 58,736 USD and 59,678 km. The cheapest season that includes the four Grand Slams costs 29,358 USD, and 68,582 USD if the mandatory Masters are also required. Figure~\ref{fig:budget}a shows the expected points against the budget. If the Masters are required, a budget of 70,000 USD costs rank 45 about 26\% of its points (775 instead of 572) and rank 80 about 28\% (514 instead of 372); at 90,000 USD there is no difference, and above about 88,000 USD more money buys nothing because the counting limit binds.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{route_map.pdf}
+\caption{Plan for a player ranked 45 with a budget of 60,000 USD (numbers give the order of play; straight lines, not flight paths).}\label{fig:route}
+\end{figure*}
+
+The linear relaxation is tight: its gap to the integer optimum is 0--2.0\% in the eight cases we solved. Its budget shadow price for rank 45 is 15.8, 7.9, 6.9 and 0 points per 1000 USD at budgets of 45, 60, 75 and 90 thousand USD, while the integer plan gains 16.9, 8.5, 5.7 and 0 per 1000 USD from the next 5000 USD. The price is a good guide but not exact.
+
+Distance buys little at the margin. For rank 45 with 60,000 USD (Figure~\ref{fig:budget}b), a cap of 52,000 km instead of 59,678 km keeps 648 of 693 points, and the shortest feasible season (48,047 km) gives 353.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.46\textwidth]{budget_curve.pdf}\hfill
+\includegraphics[width=0.46\textwidth]{tradeoff.pdf}
+\caption{(a) Expected points against budget, with the Grand Slams required (solid) and the mandatory Masters also required (dashed). (b) Expected points against the cap on distance flown, 60,000 USD.}\label{fig:budget}
+\end{figure*}
+
+\subsection{Sensitivity to the assumptions}
+Table~\ref{tab:sens} changes one assumption at a time for ranks 45 and 80 with 60,000 USD. Lodging matters most: 30\% cheaper lodging gives about 18\% more points, 30\% dearer lodging 12--13\% fewer. Travel prices change the points by at most 6\%. A limit of 10 tournaments, a cap used in \cite{meier2025}, costs about 24\%; the other limits cost little. Even where the points hardly change, the route can change a lot (last column), because many tournaments have almost the same expected points. We also tested a 30\% points bonus on one surface; it raises the points by 17--19\% by construction and changes the route (overlap 0.3--0.8). It is an input, not an estimate: a player's surface edge in 2022--2023 shows no clear carry-over to 2024 (correlation 0.04 over 74 player-surface pairs, a small and noisy check). The routes are also sensitive to a modelling choice: if 250s and 500s are not split into strong and weak fields, the overlap with the base route is 0.27--0.58 for rank 45 and 0.55--0.87 for rank 80, and for rank 45 with 60,000 USD the plan built with the split scores 640 points under the values without the split, against 651 for the best plan there.
+\begin{table}[t]
+\centering\footnotesize
+\caption{Change in expected points (\%) and lowest route overlap (Jaccard) when one assumption changes.}\label{tab:sens}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Change & Rank 45 & Rank 80 & Overlap\\
+\midrule
+Lodging $-$30\% / $+$30\% & $+$17.5 / $-$11.7 & $+$18.0 / $-$12.9 & 0.6\\
+Fixed travel $-$30\% / $+$30\% & $+$1.8 / $-$1.9 & $+$1.0 / $-$3.6 & 0.4\\
+Per-km cost $-$30\% / $+$30\% & $+$4.5 / $-$5.7 & $+$6.0 / $-$6.0 & 0.7\\
+Flight home 2 wk / never & 0.0 / $+$0.4 & $-$2.3 / $+$1.0 & 0.6\\
+Rest limit $L=2$ / 3 & $-$4.9 / $-$0.6 & $-$2.2 / 0.0 & 0.4\\
+At most 10 tournaments & $-$24.2 & $-$24.5 & 0.6\\
+Time zones $\le 3$ & $-$1.1 & 0.0 & 0.4\\
+Home city (3 others) & $-$0.6 to 0.0 & $-$1.7 to $+$0.3 & 0.6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ranking.} At 60,000 USD the planned points are 696, 693 and 693 for ranks 35, 45 and 55, and 486, 459 and 449 for ranks 65, 80 and 95. The drop between 55 and 65 is the change of band, not of ranking. Rank 95 plans 10 points below rank 80 at 60,000 USD but about 4 above at 90,000. This is a property of the model (constant expectations inside a band and the number of counting slots), not a real advantage of the lower ranking.
+
+\subsection{Uncertainty and injury}
+A plan is built on expected points, but a real season is random. We drew 2,000 seasons for the plan of rank 45 from the 2022--2024 results of the same groups. The mean is 691 points (planned: 693) and the 10th to 90th percentile range is 375--1090. An assumed injury risk of 2\% or 5\% per week played, with three weeks out, lowers the mean by 4\% or 11\%. If the plan is built as if two more results counted, the mean rises by 4.5--6\% even with no injury at all: the plan changes (a two-week Masters gives way to two smaller events) and the remaining money is spent. We therefore do not read this as an insurance effect. The draws are independent, so the spread is probably too narrow, and injury risk was not estimated from data: retirements show no steady rise with weeks played in a row (1.7\% after a free week, 1.0\% after two or three), but the longer runs are too few to read and injured players rest, which hides the effect.
+
+\subsection{Comparison with real 2025 schedules}
+Figure~\ref{fig:eval} and Table~\ref{tab:eval} compare the model plans with the real schedules of 70 players. In the band 31--60 the model plan has the higher score for 25 of 30 players (median 950 against 921). In the band 61--100 it has the higher score for only 7 of 37 (median 503 against 548); three players have no plan because their budget does not cover the Grand Slams the model requires.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{evaluation_2025.pdf}
+\caption{Score of the model plan against the score of the real 2025 schedule with the same budget, one point per player. Above the line the model is higher.}\label{fig:eval}
+\end{figure*}
+\begin{table}[t]
+\centering\footnotesize
+\caption{Model plan against real 2025 schedules.}\label{tab:eval}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & 31--60 & 61--100\\
+\midrule
+Players with a model plan & 30 & 37\\
+Model scores higher & 25 & 7\\
+\quad players of all four Slams & 21/25 & 0/24\\
+\quad players of fewer Slams & 4/5 & 7/13\\
+Median score, real / model & 921 / 950 & 548 / 503\\
+Median tournaments, real / model & 25.5 / 19 & 23 / 19\\
+Budget binds for the model & 8/30 & 21/37\\
+\midrule
+Model higher, no strength split & 11/30 & 11/37\\
+Model higher, no return-home rule & 26/30 & 6/37\\
+Model higher, no qualifying & 25/30 & 5/37\\
+\midrule
+Model expectation (2022--24) / score & 891 / 950 & 596 / 503\\
+Median change of group mean, 2025 & 22\% & 23\%\\
+Rank correlation of group means & 0.55 & 0.21\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+\textbf{The optimization works.} The exact solver is fast, provably optimal, and the baselines never matched it on a hard instance. This does not depend on the value of $r_i$.
+
+\textbf{The 2025 result is mixed, and the reason is the inputs.} In 31--60 the model wins in most cases, but the result depends on the yardstick: if 250s and 500s are not split into strong and weak fields, the model is higher for only 11 of 30. In 61--100 the model is behind, and it beats none of the 24 players who played all four Slams; the seven it beats are players who skipped Slams, which the model always plays. In this band the expectations from 2022--2024 hardly carried over to 2025: the order of the group means has a rank correlation of only 0.21, the median group mean moved by 23\%, and the model expected 596 points but scored 503. These are properties of the estimated points, not of the solver. Part of the difference may also come from real players who entered through wild cards or later rankings, which the model cannot do (32\% of the real entries in 61--100 were above the direct cut-off).
+
+\textbf{The budget rarely binds in 31--60.} It binds for the model for only 8 of 30 players, so in most cases money does not limit the model, and the comparison is about which events it picks (about 19 tournaments against 25 or more for the real players, of which only some count). The model flies about the same or less in total (median 99,998 against 99,070 km in 31--60, 100,761 against 95,772 km in 61--100) but more per tournament (4127 against 5184 km in 31--60), so we do not claim that it reduces travel. The number of points per 1000 USD favours the model, because it picks the few most valuable events first, so we do not use it as evidence.
+
+\section{Conclusion and Limitations}
+We modelled the tournament choice of a player ranked 31--100 as a 0-1 integer linear program on an acyclic calendar graph, with the ATP counting rule, entry rules, rest limits and the cost of flying home. A mixed-integer solver finds the proven optimum in under a second for the real calendar and within a minute for 500 synthetic tournaments, and simple greedy and annealing baselines never matched it on hard instances. Against 70 real 2025 schedules the plans score higher in most cases for ranks 31--60 but not robustly, and lower for ranks 61--100. The optimization method is therefore sound, but the benefit of its plans depends on how well past averages predict the next season, which here is weak for the lower band.
+
+\textbf{Limitations.} (1) Travel and lodging prices are assumptions; lodging alone changes the points by up to 18\%. (2) Expected points are band averages and ignore the individual player, the draw and the surface; the surface bonus is an input. (3) The 2025 comparison uses group averages as a yardstick, not match results, covers one season and 70 players, and has no confidence intervals. (4) Challenger events, team events and wild cards are not modelled, so a real gap filled with a Challenger is priced as a flight home, which may raise the budget of the model. (5) Qualifying is assumed to be open to every player in the range. (6) Results are drawn independently in the simulation, and injury risk is not estimated. (7) The plan does not consider the points that expire from the previous season, a limitation also noted in \cite{meier2025}.
+
+\textbf{Future work.} Player-specific forecasts \cite{klaassen2003,kovalchik2016}, Challenger events, points to defend, and a robust or stochastic version of the model.
+
+\section*{Use of AI Tools}
+Claude (Anthropic, through Claude Code) was used to write and test the code, run the experiments, search and check the literature, and draft the text and documentation. Antigravity was also used to review the work. The author chose the problem and the scope, made the modelling decisions, checked the results and is responsible for the content.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
