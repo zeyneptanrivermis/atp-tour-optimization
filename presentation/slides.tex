@@ -1,0 +1,125 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{booktabs}
+\graphicspath{{../reports/figures/}}
+
+% minimal: white, sans-serif, one accent colour (the model is blue everywhere)
+\usetheme{default}
+\hypersetup{hidelinks}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{accent}{HTML}{257DE0}
+\setbeamercolor{frametitle}{fg=black}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{footline}[frame number]
+\renewcommand{\familydefault}{\sfdefault}
+
+\title{Which tournaments should a player ranked 31--100 enter?}
+\subtitle{Budget-constrained route planning for the 2025 ATP season}
+\author{Zeynep Tanrıvermiş}
+\institute{CSE 413 Optimization Theory and Applications, Akdeniz University}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+\titlepage
+\end{frame}
+
+\begin{frame}{The problem}
+\begin{itemize}
+\item Players ranked 31--100 pay their own travel and lodging.
+\item The 2025 calendar is fixed: 59 tournaments, many overlap.
+\item Which ones maximize the expected ranking points within a budget?
+\end{itemize}
+\centering
+\includegraphics[width=0.85\textwidth]{route_map.pdf}
+
+{\small One plan: rank 45, 60,000 USD, 14 tournaments, 693 expected points}
+\end{frame}
+
+\begin{frame}{The model}
+A 0-1 integer linear program on the calendar graph (a route is a path).
+\begin{itemize}
+\item \textbf{Maximize} the expected points that count (ATP counting rule, Masters replacement).
+\item \textbf{Subject to} one path through the calendar, no overlaps;
+\item travel + lodging $\le$ budget $B$;
+\item at most 4 played weeks in any 5;
+\item Grand Slams required, entry by cut-off or qualifying.
+\end{itemize}
+\vspace{4pt}
+Expected points: 2022--2024 averages by ranking band, tournament group and entry route.
+
+\smallskip
+Class: integer linear, NP-hard; the calendar is acyclic.
+\end{frame}
+
+\begin{frame}{Exact solution against two baselines}
+\centering\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+ & Method & Reaches the optimum & Worst gap\\
+\midrule
+14 scenarios & Exact (MILP, HiGHS) & 14/14 & 0\\
+ & Simulated annealing & 107/140 runs & 4.3\%\\
+ & Greedy & 2/14 & 12.0\%\\
+\bottomrule
+\end{tabular}
+
+\bigskip\normalsize
+MILP: median 0.4 s, always optimal. The baselines are simple and untuned.
+\end{frame}
+
+\begin{frame}{Does it scale?}
+\centering
+\includegraphics[width=0.95\textwidth]{scaling.pdf}
+
+\small Optimal up to 500 tournaments (median 22 s). No heuristic beat it in 210 runs.
+\end{frame}
+
+\begin{frame}{Against the real 2025 seasons}
+\centering
+\includegraphics[width=0.85\textwidth]{evaluation_2025.pdf}
+
+\small Same budget for both. Ranks 31--60: model higher for 25 of 30 (11 of 30 with a coarser yardstick).
+Ranks 61--100: 7 of 37.
+\end{frame}
+
+\begin{frame}{The optimizer is reliable; its inputs are the weak link}
+\begin{itemize}
+\item 2022--2024 expectations hardly carried over to 2025 in ranks 61--100 (rank correlation 0.21).
+\item Costs are assumptions: lodging $\pm30\%$ changes the points by $+18\%/-12\%$.
+\item No Challengers, wild cards or player-specific skill.
+\item Scores are group averages, not match results.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Live demo}
+\begin{itemize}
+\item \texttt{make ui} then \texttt{http://localhost:8501}
+\item Plan a season: rank, budget, home city
+\item Model against reality: a player where the model is behind (Mpetshi Perricard) and one where it is ahead (Berrettini)
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Summary}
+\centering
+\includegraphics[width=0.95\textwidth]{graphical_abstract.pdf}
+
+\small Code and paper: \url{https://github.com/zeyneptanrivermis/atp-tour-optimization}\\
+AI tools (Claude, Antigravity) were used; see the paper.
+\end{frame}
+
+\begin{frame}{Sources}
+\footnotesize
+\begin{itemize}
+\item Match results and rankings: J. Sackmann / Tennis Abstract, CC BY-NC-SA 4.0 (archive mirror).
+\item Rules, points and calendar: ATP, 2025 Official Rulebook and 2025 Tour Calendar.
+\item City coordinates checked with Open-Meteo (GeoNames, CC BY 4.0). Maps: Natural Earth.
+\item M. Meier, \emph{Optimizing a Professional Tennis Player's Tournament Schedule}, master's thesis, University of Innsbruck, 2025: ideas of the route map, itinerary table, distance comparison, points--distance trade-off, tournament cap, rest rule and comparison with a real schedule.
+\item Solver: HiGHS (Huangfu and Hall, 2018). Annealing: Kirkpatrick et al., 1983.
+\end{itemize}
+Full reference list: see the paper.
+\end{frame}
+
+\end{document}

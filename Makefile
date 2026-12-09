@@ -1,4 +1,4 @@
-.PHONY: all test scaling demo ui paper
+.PHONY: all test scaling demo ui paper slides
 PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 all:
@@ -33,3 +33,6 @@ ui:
 
 paper:
 	cd paper && latexmk -pdf -interaction=nonstopmode main.tex
+
+slides:
+	cd presentation && latexmk -pdf -interaction=nonstopmode slides.tex
