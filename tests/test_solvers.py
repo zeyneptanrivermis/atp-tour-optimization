@@ -237,3 +237,20 @@ def test_study_players_exclude_commitment_players():
     assert len(band) and band["rank"].between(31, 60).all()
     # ranks 1-60 minus the 30 commitment players: fails if the filter is dropped
     assert len(players_in_band(1, 60)) == 30
+
+
+def test_forbidding_an_event_does_not_free_a_counting_slot_and_matches_brute_force():
+    rng = random.Random(4)
+    rows = [at_home(f"e{i}", rng.randint(1, 100), i + 1, mandatory=i < 3, eligible=True) for i in range(10)]
+    p = Problem(events(rows), budget=1e9, max_weeks=12)
+    assert replace(p, forbidden=(0,)).other_slots == p.other_slots  # eligible=False would raise it
+    for _ in range(15):
+        q = replace(p, forbidden=tuple(rng.sample(range(10), 2)), must=tuple(rng.sample(range(10), 1)),
+                    budget=rng.uniform(5, 12) * LODGING_PER_WEEK)
+        plans = ([i for i in range(10) if mask >> i & 1] for mask in range(2 ** 10))
+        feasible = [q.points(s) for s in plans if not q.violations(s)]
+        plan = milp(q)
+        if not feasible:
+            assert plan is None
+            continue
+        assert not q.violations(plan) and not set(plan) & set(q.forbidden) and q.points(plan) == max(feasible)

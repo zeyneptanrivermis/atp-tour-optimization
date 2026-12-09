@@ -29,7 +29,7 @@ def milp(p: Problem, time_limit: float = None, info: dict = None, relax: bool = 
     """
     info = {} if info is None else info
     began = time.perf_counter()
-    ids = [i for i in range(len(p.events)) if p.events.eligible.iat[i]]
+    ids = [i for i in range(len(p.events)) if p.events.eligible.iat[i] and i not in p.forbidden]
     h = highspy.Highs()
     h.silent()
     h.setOptionValue("mip_rel_gap", 0.0)
@@ -188,7 +188,8 @@ def anneal(p: Problem, iters: int = 20_000, t0: float = 10.0, t1: float = 0.01, 
     if start is None:
         return None
     required = set(p.required)
-    optional = [i for i in range(len(p.events)) if p.events.eligible.iat[i] and i not in required]
+    optional = [i for i in range(len(p.events)) if p.events.eligible.iat[i] and i not in required
+                and i not in p.forbidden]
     rank = lambda s: (round(p.points(s), 6), -p.cost(s))  # round: float sums depend on order
     plan, cur = set(start), p.points(start)
     best, best_rank = set(plan), rank(plan)

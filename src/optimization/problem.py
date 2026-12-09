@@ -100,6 +100,10 @@ class Problem:
     max_events: int = None
     max_km: float = None
     max_zones: float = None  # jet lag: time zones that may be crossed between back-to-back events
+    # what-if choices, event indices. forbidden leaves `eligible` alone, because other_slots reads it:
+    # an event the player skips by choice must not free a counting slot
+    must: tuple = ()  # played, besides the required events
+    forbidden: tuple = ()  # not played
 
     def __post_init__(self):
         for column, default in (("qualifying", False), ("extra_lodging", 0.0), ("category", "")):
@@ -222,7 +226,8 @@ class Problem:
         """
         flag = self.events.mandatory if self.require_masters else self.events.slam
         direct = self.events.eligible.to_numpy() & ~self.events.qualifying.to_numpy()
-        return [int(i) for i in np.flatnonzero(flag.to_numpy() & direct)]
+        required = {int(i) for i in np.flatnonzero(flag.to_numpy() & direct)} | set(self.must)
+        return sorted(required - set(self.forbidden))
 
     def violations(self, plan) -> list:
         route, bad = self.route(plan), []
@@ -230,6 +235,8 @@ class Problem:
         start, end, first = self.calendar()
         if not e.eligible.to_numpy()[list(plan)].all():
             bad.append("entry")
+        if set(plan) & set(self.forbidden):
+            bad.append("forbidden")
         if not set(self.required) <= set(plan):
             bad.append("required")
         if any(start[j] < end[i] for i, j in zip(route, route[1:])):  # not follows(i, j)
