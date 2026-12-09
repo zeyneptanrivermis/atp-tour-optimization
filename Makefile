@@ -1,4 +1,4 @@
-.PHONY: all test scaling demo ui paper slides
+.PHONY: all test scaling replan demo ui paper slides
 PY := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 all:
@@ -13,6 +13,9 @@ all:
 	$(PY) -m src.visualization.figures
 
 # synthetic scaling experiment, about 45 minutes; times depend on the machine
+replan:
+	$(PY) -m src.evaluation.replanning
+
 scaling:
 	$(PY) -m src.evaluation.scaling
 	$(PY) -m src.visualization.figures

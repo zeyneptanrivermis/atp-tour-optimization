@@ -155,6 +155,7 @@ The legs on the map are drawn as arcs for readability; they are not flight paths
 | `src.evaluation.season_2025` | `reports/evaluation_*.csv` |
 | `src.evaluation.experiments` | `reports/exp_*.csv` (budget, LP relaxation, sensitivity, field strength, ranking, distance) |
 | `src.evaluation.uncertainty` | `reports/exp_uncertainty.csv` |
+| `src.evaluation.replanning` (`make replan`, about 15 minutes) | `reports/exp_replanning.csv` (fixed plan, insured plan and re-planning after each tournament) |
 | `src.evaluation.tournament_values` | `reports/exp_tournament_values.csv` (value of each tournament, rank 45, 60,000 USD) |
 | `src.evaluation.diagnostics` | `reports/diag_*.csv` (surface persistence, retirements) |
 | `src.evaluation.scaling` | `reports/scaling.csv` |

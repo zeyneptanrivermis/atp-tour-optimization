@@ -112,3 +112,20 @@ def test_tournament_values_are_plan_changes_and_never_gains():
     # the plan is optimal under its requirements, so only dropping a required event can add points
     assert (v[~v.required].points_change.dropna() <= 1e-6).all() and v.required.sum() == 4
     assert v.points_change.isna().sum() < len(v)
+
+
+def test_replanning_uses_only_results_already_played_and_keeps_every_rule():
+    from src.evaluation.replanning import replan
+    from src.optimization.problem import load_problem
+    from src.optimization.solvers import milp
+    p = load_problem(45, 60_000)
+    expected = p.events.points.to_numpy()
+    first = milp(p)
+    assert p.points(replan(p, expected)[-1]) == p.points(first)  # no surprise, no reason to change
+    rng = np.random.default_rng(5)
+    a = rng.uniform(0, 80, len(expected))
+    b = a.copy()
+    b[[i for i in range(len(expected)) if i != first[0]]] = rng.uniform(0, 80, len(expected) - 1)
+    ha, hb = replan(p, a), replan(p, b)
+    assert ha[1] == hb[1]  # after one tournament, only that tournament's result may matter
+    assert all(not p.violations(plan) for plan in ha + hb)  # budget, rest, counting, as of the start of the season
