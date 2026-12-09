@@ -122,6 +122,7 @@ EUROPE = (-11, 30, 35, 60)  # lon, lon, lat, lat
 
 
 def land_rings() -> list:
+    """Land outlines from Natural Earth, public domain [naturalearth]."""
     land = json.loads((ROOT / "data/external/ne_110m_land.geojson").read_text())["features"]
     return [ring for feature in land for ring in feature["geometry"]["coordinates"]]
 

@@ -105,7 +105,7 @@ The trade-off between points and distance uses the $\varepsilon$-constraint meth
 
 \section{Experimental Setup}
 \subsection{Data}
-Match results, qualifying results, rankings and players come from Sackmann's open ATP data \cite{sackmann}. The 2025 calendar (59 tournaments: 4 Grand Slams, 9 Masters 1000, 16 ATP 500 and 30 ATP 250) was entered by hand from the ATP's published calendar, and the point tables and counting rules from the 2025 rulebook \cite{atp2025rulebook}. Planning reads only results up to 2024 and the pre-season calendar and rules; 2025 results are used only to evaluate the plans. The original Sackmann repository was not available when we checked (December 2026), so the files come from an archive copy with fixed checksums; the repository documents this. Only tour-level events appear; Challenger events are not modelled.
+Match results, qualifying results, rankings and players come from Sackmann's open ATP data \cite{sackmann}. The 2025 calendar (59 tournaments: 4 Grand Slams, 9 Masters 1000, 16 ATP 500 and 30 ATP 250) was entered by hand from the ATP's published calendar \cite{atp2025calendar}, and the point tables and counting rules from the 2025 rulebook \cite{atp2025rulebook}; ATP's amendments of 20 May 2025 \cite{atp2025changes} were kept as a reference. City coordinates were entered by hand and checked against the Open-Meteo geocoding service \cite{openmeteo}, which is based on GeoNames \cite{geonames}. Planning reads only results up to 2024 and the pre-season calendar and rules; 2025 results are used only to evaluate the plans. The original Sackmann repository was not available when we checked (December 2026), so the files come from an archive copy with fixed checksums; the repository documents this. Only tour-level events appear; Challenger events are not modelled.
 
 \subsection{Expected points}
 The expected points $r_i$ of an entry are the mean points earned in 2022--2024 by players of the same ranking band (31--60 or 61--100) at tournaments of the same group. A group is a category with its draw size; 250s and 500s are further split into strong and weak fields. Direct entry and qualifying are estimated separately, and the qualifying value is capped at the direct one, because missing the cut-off should not be an advantage. A player enters directly if the season-start ranking reaches the cut-off of the previous season, and otherwise through qualifying, which every player in the range is assumed to be able to enter.
@@ -186,7 +186,7 @@ Figure~\ref{fig:route} shows the plan for a player ranked 45 with 60,000 USD: 14
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{route_map.pdf}
-\caption{Plan for a player ranked 45 with a budget of 60,000 USD (numbers give the order of play; straight lines, not flight paths).}\label{fig:route}
+\caption{Plan for a player ranked 45 with a budget of 60,000 USD (numbers give the order of play; straight lines, not flight paths; land outlines from Natural Earth \cite{naturalearth}).}\label{fig:route}
 \end{figure*}
 
 The linear relaxation is tight: its gap to the integer optimum is 0--2.0\% in the eight cases we solved. Its budget shadow price for rank 45 is 15.8, 7.9, 6.9 and 0 points per 1000 USD at budgets of 45, 60, 75 and 90 thousand USD, while the integer plan gains 16.9, 8.5, 5.7 and 0 per 1000 USD from the next 5000 USD. The price is a good guide but not exact.

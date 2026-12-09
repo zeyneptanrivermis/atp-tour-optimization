@@ -27,7 +27,7 @@ MAX_REPLACED = 3  # mandatory Masters results a later 500 / 250 result may repla
 
 
 def distance_km(a, b) -> float:
-    """Great-circle (haversine) distance between two (lat, lon) points."""
+    """Great-circle (haversine) distance between two (lat, lon) points [robusto1957]."""
     (la1, lo1), (la2, lo2) = [(radians(x), radians(y)) for x, y in (a, b)]
     h = sin((la2 - la1) / 2) ** 2 + cos(la1) * cos(la2) * sin((lo2 - lo1) / 2) ** 2
     return 2 * 6371 * asin(sqrt(min(1.0, h)))

@@ -1,4 +1,4 @@
-"""What a plan is worth when results are random and the player can get injured (Monte Carlo).
+"""What a plan is worth when results are random and the player can get injured (Monte Carlo [metropolis1949]).
 
 Plans are made with the expected points; here each tournament result is drawn from the 2022-2024 results
 behind that mean, and the ATP counting rule is applied to the drawn season.

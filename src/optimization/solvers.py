@@ -1,5 +1,8 @@
 """Exact MILP (HiGHS), a ratio greedy baseline (points per extra dollar) and simulated annealing.
 
+Sources (keys as in paper/references.bib): HiGHS [huangfu2018]; the value-per-cost ratio rule of the
+knapsack problem [dantzig1957]; simulated annealing [kirkpatrick1983].
+
 Run: python3 -m src.optimization.solvers
 """
 import math

@@ -194,7 +194,11 @@ reports/          result tables and figures
 - S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by simulated annealing", *Science*, 1983.
 - Y. Y. Haimes, L. S. Lasdon and D. A. Wismer, *IEEE Transactions on Systems, Man, and Cybernetics*, 1971 (ε-constraint method).
 - N. Metropolis and S. Ulam, "The Monte Carlo method", *Journal of the American Statistical Association*, 1949.
-- Built with NumPy, pandas, Matplotlib, Streamlit and pytest.
+- G. B. Dantzig, "Discrete-variable extremum problems", *Operations Research*, 1957 (value-per-cost ratio rule).
+- C. C. Robusto, "The cosine-haversine formula", *The American Mathematical Monthly*, 1957.
+- P. Jaccard, "The distribution of the flora in the alpine zone", *New Phytologist*, 1912 (Jaccard index).
+- C. Spearman, "The proof and measurement of association between two things", *The American Journal of Psychology*, 1904.
+- Built with NumPy, pandas, Matplotlib, Streamlit, Altair and pytest. The full reference list is in `paper/references.bib`.
 
 ## Attribution and license
 

@@ -30,6 +30,7 @@ CUTOFF_QUANTILE = 0.95
 
 
 def load(year: int) -> pd.DataFrame:
+    """Tour-level matches from Jeff Sackmann / Tennis Abstract, CC BY-NC-SA 4.0 [sackmann]."""
     m = pd.read_csv(ROOT / f"data/raw/sackmann/atp/atp_matches_{year}.csv")
     m = m[m.tourney_level.isin(["G", "M", "A"]) & ~m.tourney_name.isin(NOT_KNOCKOUT)]
     return m.assign(event=m.tourney_name.str.lower().str.strip(), year=year)

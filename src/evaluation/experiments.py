@@ -34,6 +34,7 @@ HOMES = ("Miami", "Buenos Aires", "Tokyo")  # base home is Madrid
 
 
 def jaccard(a: set, b: set) -> float:
+    """Jaccard index of two sets [jaccard1912]."""
     return len(a & b) / len(a | b) if a | b else 1.0
 
 

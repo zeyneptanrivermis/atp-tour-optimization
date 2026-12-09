@@ -230,6 +230,7 @@ def summarise(players: pd.DataFrame, groups: pd.DataFrame) -> pd.DataFrame:
                      "all_four_slams_model_higher": int((d.model_score > d.real_score)[slams].sum()),
                      "fewer_slams_model_higher": int((d.model_score > d.real_score)[~slams].sum()),
                      "group_median_abs_change_pct": 100 * off.median(),
+                     # Spearman rank correlation [spearman1904]
                      "group_spearman": g[["expected_2022_2024", "mean_2025"]].rank().corr().iat[0, 1]}
     return pd.DataFrame(out).round(2)
 

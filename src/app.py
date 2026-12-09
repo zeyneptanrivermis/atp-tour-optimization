@@ -1,6 +1,9 @@
 """Browser interface for the demo, run locally.
 
 Run: make ui    (or: python -m streamlit run src/app.py)
+
+Built with Streamlit [streamlit] and Altair [vanderplas2018]. Showing a real schedule next to the model's
+follows Meier's thesis [meier2025].
 """
 import altair as alt
 import pandas as pd

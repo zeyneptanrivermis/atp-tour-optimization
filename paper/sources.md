@@ -33,7 +33,7 @@ Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliye
 | 3 Masters sonucunu değiştirme kuralı (9.03.B) | `atp2025rulebook` | Model |
 | Oyuncuya özel tahmin (gelecek çalışma) | `klaassen2003`, `kovalchik2016` | Sınırlılıklar |
 
-`dantzig1957`, `robusto1957`, `jaccard1912`, `spearman1904`, `haimes1971`, `metropolis1949` yöntemin adını taşıyan asıl kaynaklardır; tam metinleri okunmadı. `robusto1957` için yalnız ilk sayfa (38) doğrulandı. `spearman1904` ve `kovalchik2016` sayfa aralıkları arama sonuçlarından (Crossref yalnız ilk sayfayı veriyor ya da hiç vermiyor), `easton2001` cilt numarası (LNCS 2239) genel bilgidir. `haimes1971` için Crossref yazar adı vermiyor; yazarlar genel bilgidir, göndermeden önce IEEE Xplore'dan bakılmalı.
+`dantzig1957`, `robusto1957`, `jaccard1912`, `spearman1904`, `haimes1971`, `metropolis1949` yöntemin adını taşıyan asıl kaynaklardır; tam metinleri okunmadı. `robusto1957` için yalnız ilk sayfa (38) doğrulandı. `spearman1904` ve `kovalchik2016` sayfa aralıkları arama sonuçlarından (Crossref yalnız ilk sayfayı veriyor ya da hiç vermiyor), `easton2001` cilt numarası (LNCS 2239) genel bilgidir. `haimes1971` için Crossref yazar adı vermiyor; Haimes, Lasdon, Wismer bu makaleye atıf veren başka kaynaklardan doğrulandı (8 Aralık 2026).
 
 ## Arayüz
 | Ne | Anahtar / not |
@@ -63,4 +63,4 @@ Bu listeden bir bilgi makaleye girerse kaynak önce okunur, sonra atıf verilir.
 ## Yapay zekâ kullanımı (beyan taslağı, öğrenci kontrol edecek)
 > AI tools were used substantially in this project. Claude (Anthropic, through Claude Code) was used to write and test code, run experiments, search and check literature, and draft text and documentation. Antigravity was also used to review the work. The author chose the problem and the scope, made the modelling decisions, checked the results and is responsible for the content.
 
-Göndermeden önce: `[Other AI tools]` yerine kullandığın araçların adlarını yaz; cümlelerin gerçekten yaptıklarınla uyuştuğunu kontrol et ("checked the results" dahil).
+Göndermeden önce: cümlelerin gerçekten yaptıklarınla uyuştuğunu kontrol et ("checked the results" dahil).
