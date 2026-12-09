@@ -106,6 +106,7 @@ def test_html_map_escapes_text_and_labels_entries(tmp_path):
     route_html(tmp_path / "m.html", ("<script>t</script>", p, [0], "main draw"))
     page = (tmp_path / "m.html").read_text()
     assert "<script>t" not in page and "<b>x" not in page and "main draw" in page
+    assert ">1<title>" in page  # a lone route carries its order of play on the map
 
 
 def test_demo_explains_a_budget_that_is_too_small_and_rejects_a_bad_rank(capsys):

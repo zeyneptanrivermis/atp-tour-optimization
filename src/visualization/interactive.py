@@ -1,6 +1,7 @@
 """A self-contained HTML map of one or more routes: hover for details, wheel to zoom, drag to pan.
 
 No libraries and no network, so it works in an offline demo.
+The idea of an interactive route map follows Meier's thesis [meier2025]; the code is our own.
 """
 from html import escape
 from pathlib import Path
@@ -12,7 +13,15 @@ MODEL, REAL = "#a3a000", "#8b6cf0"
 SCRIPT = """
 const svg = document.querySelector('svg');
 let box = [-130, -68, 312, 116], from = null;
-const show = () => svg.setAttribute('viewBox', box.join(' '));
+// numbers keep their size on screen, whatever the zoom or the width of the page
+const show = () => {
+  svg.setAttribute('viewBox', box.join(' '));
+  svg.style.fontSize = 11 / svg.getScreenCTM().a + 'px';
+};
+addEventListener('resize', show);
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  box = b.dataset.box.split(' ').map(Number); show();
+}));
 const at = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
 svg.addEventListener('wheel', e => {
   e.preventDefault();
@@ -25,6 +34,7 @@ svg.addEventListener('pointermove', e => {
   if (!from) return;
   const p = at(e); box[0] += from.x - p.x; box[1] += from.y - p.y; show();
 });
+show();
 document.querySelectorAll('input').forEach(c => c.addEventListener('change', () => {
   document.getElementById(c.dataset.route).style.display = c.checked ? '' : 'none';
 }));
@@ -58,16 +68,24 @@ def route_page(*routes) -> str:
     for n, (title, p, plan, *label) in enumerate(routes):
         direct, colour, dash = (label[0], REAL, ' stroke-dasharray="5 4"') if label else ("direct", MODEL, "")
         line = arcs(p.stops(plan))
-        visits = {}
+        visits, order = {}, {}
+        numbered = not label or len(routes) == 1
         for number, i in enumerate(p.route(plan), 1):
             e = p.events.iloc[i]
+            order.setdefault(p.place(i), []).append(str(number))
             visits.setdefault(p.place(i), []).append(
                 f"{number}. {e.key} ({e.category}, {'qualifying' if e.qualifying else direct}, "
                 f"{e.points:.0f} expected points)")
         # a zero-length stroke with round caps keeps its size on screen when zooming
-        dots = "".join(f'<path class="dot" d="M{lon} {-lat}h0" stroke="{colour}" stroke-width="{12 if label else 9}">'
-                       f'<title>{escape(chr(10).join(text))}</title></path>'
-                       for (lat, lon), text in visits.items())
+        dots = ""
+        for (lat, lon), text in visits.items():
+            at = f'd="M{lon} {-lat}h0"'
+            tip = f"<title>{escape(chr(10).join(text))}</title>"
+            number = "·".join(order[lat, lon])
+            dots += (f'<path class="dot" {at} stroke="#fff" stroke-width="{22 if numbered else 19}"/>'
+                     f'<path class="dot" {at} stroke="{colour}" stroke-width="{18 if numbered else 15}">{tip}</path>')
+            if numbered:
+                dots += f'<text x="{lon}" y="{-lat}">{number}{tip}</text>'
         glow = "" if label else f'<path class="glow" d="{line}" stroke="{colour}"/>'
         layers.append(f'<g id="r{n}">{glow}<path class="leg" d="{line}" stroke="{colour}"{dash}/>{dots}</g>')
         legend.append(f'<label><input type="checkbox" data-route="r{n}" style="accent-color:{colour}" checked> '
@@ -79,8 +97,11 @@ svg{{display:block;width:100%;height:calc(100vh - 40px);min-height:320px;cursor:
 background:#121826;border-radius:12px}}polygon{{fill:#232c42;stroke:#34405c;stroke-width:.5;
 vector-effect:non-scaling-stroke}}.leg,.glow{{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}}
 .leg{{stroke-width:1.8}}.glow{{stroke-width:7;opacity:.18}}.dot{{stroke-linecap:round;
-vector-effect:non-scaling-stroke}}label{{margin-right:18px}}span{{color:#9aa3b8}}</style>
-<div>{"".join(legend)} <span>White square: home. Hover a dot, scroll to zoom, drag to move.</span></div>
-<svg viewBox="-130 -68 312 116">{land}{"".join(layers)}
-<path d="M{home[1]} {-home[0]}h0" stroke="#fff" stroke-width="10" style="stroke-linecap:square;vector-effect:non-scaling-stroke"><title>home</title></path></svg>
+vector-effect:non-scaling-stroke}}text{{fill:#0c111d;font-weight:700;text-anchor:middle;dominant-baseline:central}}
+label{{margin-right:18px}}button{{font:inherit;color:inherit;background:#121826;border:1px solid #2a3349;
+border-radius:8px;padding:2px 12px;cursor:pointer}}span{{color:#9aa3b8}}</style>
+<div>{"".join(legend)} <button data-box="-14 -61 48 27">Europe</button> <button data-box="-130 -68 312 116">World</button> <span>White square: home. Numbers: order of play. Hover a dot, scroll to zoom, drag to move.</span></div>
+<svg viewBox="-130 -68 312 116">{land}
+<path d="M{home[1]} {-home[0]}h0" stroke="#fff" stroke-width="28" style="stroke-linecap:square;vector-effect:non-scaling-stroke"><title>home</title></path>
+{"".join(layers)}</svg>
 <script>{SCRIPT}</script>"""
