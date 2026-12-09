@@ -139,7 +139,7 @@ make ui
 
 Opens at http://localhost:8501 and runs only on your computer. It has three views:
 
-- **Plan a season:** ranking, budget, home city and scenario options; route map and itinerary.
+- **Plan a season:** ranking, budget, home city and scenario options; route map and itinerary. A button computes what each tournament is worth: the points lost if you skip one in the plan, or the points and money it costs to add one outside it (one more solve per tournament, about 45 seconds).
 - **Model against reality:** a studied player's real 2025 season next to the model plan, with the 2025 scores and the tournaments that differ.
 - **How reliable is it?:** the results over all studied players and how well the 2022–2024 expectations held in 2025.
 
@@ -155,6 +155,7 @@ The legs on the map are drawn as arcs for readability; they are not flight paths
 | `src.evaluation.season_2025` | `reports/evaluation_*.csv` |
 | `src.evaluation.experiments` | `reports/exp_*.csv` (budget, LP relaxation, sensitivity, field strength, ranking, distance) |
 | `src.evaluation.uncertainty` | `reports/exp_uncertainty.csv` |
+| `src.evaluation.tournament_values` | `reports/exp_tournament_values.csv` (value of each tournament, rank 45, 60,000 USD) |
 | `src.evaluation.diagnostics` | `reports/diag_*.csv` (surface persistence, retirements) |
 | `src.evaluation.scaling` | `reports/scaling.csv` |
 | `src.visualization.figures` | `reports/figures/` |

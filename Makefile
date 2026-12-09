@@ -8,6 +8,7 @@ all:
 	$(PY) -m src.evaluation.season_2025
 	$(PY) -m src.evaluation.experiments
 	$(PY) -m src.evaluation.uncertainty
+	$(PY) -m src.evaluation.tournament_values
 	$(PY) -m src.evaluation.diagnostics
 	$(PY) -m src.visualization.figures
 

@@ -1,0 +1,60 @@
+tournament,city,category,week,in_plan,required,points,points_change,cost_change
+Brisbane,Brisbane,250,1,False,False,32.7,-10.3,6.0
+Hong Kong,Hong Kong,250,1,False,False,32.7,-10.3,-166.0
+Adelaide,Adelaide,250,2,False,False,32.7,-10.3,-293.0
+Auckland,Auckland,250,2,False,False,32.7,-10.3,687.0
+Australian Open,Melbourne,GS,3,True,True,62.5,19.4,-451.0
+Montpellier,Montpellier,250,5,True,False,45.9,-7.5,1192.0
+Dallas,Dallas,500,6,False,False,37.8,-8.1,905.0
+Rotterdam,Rotterdam,500,6,False,False,34.2,-8.8,30.0
+Buenos Aires,Buenos Aires,250,7,False,False,32.7,-10.3,911.0
+Delray Beach,Delray Beach,250,7,False,False,32.7,-13.2,1050.0
+Marseille,Marseille,250,7,False,False,32.7,-10.3,-251.0
+Doha,Doha,500,8,False,False,37.8,-8.1,819.0
+Rio de Janeiro,Rio de Janeiro,500,8,False,False,43.0,-13.2,564.0
+Acapulco,Acapulco,500,9,False,False,43.0,-8.1,905.0
+Dubai,Dubai,500,9,False,False,43.0,-8.1,819.0
+Santiago,Santiago,250,9,False,False,45.9,-10.3,911.0
+Indian Wells Masters,Indian Wells,M1000,10,False,False,39.5,-11.0,725.0
+Miami Masters,Miami,M1000,12,False,False,39.5,-8.1,905.0
+Bucharest,Bucharest,250,14,False,False,45.9,0.0,201.0
+Houston,Houston,250,14,False,False,45.9,-8.1,1186.0
+Marrakech,Marrakech,250,14,True,False,45.9,0.0,201.0
+Monte Carlo Masters,Monte-Carlo,M1000,15,True,False,45.9,0.0,1048.0
+Barcelona,Barcelona,500,16,False,False,40.7,-2.3,-210.0
+Munich,Munich,500,16,False,False,37.8,-5.2,-226.0
+Madrid Masters,Madrid,M1000,17,True,False,39.5,-2.3,-210.0
+Rome Masters,Rome,M1000,19,False,False,39.5,-1.7,477.0
+Geneva,Geneva,250,21,False,False,32.7,-10.3,-219.0
+Hamburg,Hamburg,500,21,True,False,43.0,0.0,1048.0
+Roland Garros,Paris,GS,22,True,True,62.5,-23.0,1170.0
+Stuttgart,Stuttgart,250,24,False,False,32.7,-13.2,95.0
+s Hertogenbosch,s-Hertogenbosch,250,24,True,False,45.9,-11.7,78.0
+Halle,Halle,500,25,False,False,34.2,-8.8,-210.0
+Queen's Club,London,500,25,False,False,23.9,-19.0,-124.0
+Eastbourne,Eastbourne,250,26,False,False,32.7,-13.2,-322.0
+Mallorca,Mallorca,250,26,False,False,32.7,-13.2,129.0
+Wimbledon,London,GS,27,True,True,62.5,-24.7,670.0
+Bastad,Bastad,250,29,False,False,45.9,0.0,165.0
+Gstaad,Gstaad,250,29,True,False,45.9,0.0,165.0
+Los Cabos,Los Cabos,250,29,False,False,32.7,-17.8,1009.0
+Kitzbuhel,Kitzbuhel,250,30,True,False,45.9,-2.9,1006.0
+Umag,Umag,250,30,False,False,32.7,-13.2,58.0
+Washington,Washington,500,30,False,False,40.7,-5.2,-104.0
+Canada Masters,Toronto,M1000,31,False,False,39.5,-2.9,1006.0
+Cincinnati Masters,Cincinnati,M1000,33,True,False,39.5,-1.7,477.0
+Winston-Salem,Winston-Salem,250,34,False,False,41.3,-1.7,477.0
+Us Open,New York,GS,35,True,True,62.5,-20.1,800.0
+Chengdu,Chengdu,250,38,False,False,45.9,0.0,1148.0
+Hangzhou,Hangzhou,250,38,False,False,45.9,0.0,1048.0
+Beijing,Beijing,500,39,False,False,43.0,0.0,1048.0
+Tokyo,Tokyo,500,39,False,False,34.2,-16.3,1172.0
+Shanghai Masters,Shanghai,M1000,40,False,False,39.5,-8.8,1236.0
+Almaty,Almaty,250,42,False,False,45.9,0.0,1048.0
+Antwerp,Antwerp,250,42,False,False,32.7,-10.3,-220.0
+Stockholm,Stockholm,250,42,False,False,32.7,-10.3,249.0
+Basel,Basel,500,43,False,False,34.2,-8.8,-263.0
+Vienna,Vienna,500,43,False,False,34.2,-8.8,-31.0
+Paris Masters,Paris,M1000,44,False,False,28.1,-14.9,295.0
+Belgrade,Belgrade,250,45,False,False,32.7,-13.2,315.0
+Metz,Metz,250,45,True,False,45.9,-7.5,1192.0

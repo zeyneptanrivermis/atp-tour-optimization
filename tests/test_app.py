@@ -34,3 +34,10 @@ def test_reliability_view_reports_both_bands_from_the_result_files():
     assert not at.exception
     values = [m.value for m in at.metric]
     assert "25 of 30" in values and "7 of 37" in values
+
+
+def test_tournament_values_wait_for_the_button_then_show_every_event():
+    at = app()
+    assert not at.exception and not at.dataframe[1:]  # only the itinerary table before the click
+    at.button[0].click().run()
+    assert not at.exception and len(at.dataframe) == 2 and len(at.dataframe[1].value) > 50

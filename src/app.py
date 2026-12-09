@@ -13,6 +13,7 @@ import streamlit.components.v1 as components
 from src.data.players import players_in_band
 from src.demo import comparison, itinerary, no_route, stored_scores
 from src.evaluation.season_2025 import real_score
+from src.evaluation.tournament_values import tournament_values
 from src.optimization.problem import MAX_CONSECUTIVE_WEEKS, ROOT, favour_surface, load_problem
 from src.optimization.solvers import milp
 from src.visualization.interactive import MODEL, route_page
@@ -75,6 +76,22 @@ def plan_view() -> None:
     cards(("Counted expected points", f"{p.points(plan):.0f}"), ("Tournaments", str(len(plan))),
           ("Cost (USD)", f"{p.cost(plan):,.0f}"), ("Distance (km)", f"{p.km(plan):,.0f}"))
     table(p, plan)
+    values_view(p, plan)
+
+
+def values_view(p, plan: list) -> None:
+    """What each tournament is worth: one more solve per event, so about 45 seconds, only when asked."""
+    st.markdown("#### What is each tournament worth?")
+    st.caption("For a tournament in the plan: the points lost if you skip it. For one outside the plan: the points "
+               "and money it costs to add it. Every number is the best season that still exists in that case.")
+    if not st.button("Compute the value of each tournament"):
+        return
+    with st.spinner("Solving one season per tournament..."):
+        v = tournament_values(p, plan)
+    st.dataframe(v.sort_values(["in_plan", "points_change"], ascending=[False, True]), hide_index=True,
+                 width="stretch")
+    st.caption("A required Grand Slam can show a gain when skipped: requiring the Slams is an assumption, and "
+               "that gain is what it costs. Empty: no season exists in that case, for example the budget cannot pay for it.")
 
 
 def compare_view() -> None:

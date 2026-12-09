@@ -99,3 +99,16 @@ def test_real_score_replaces_a_masters_result_with_a_later_one():
     p = Problem(events(rows).assign(category=["M1000", "250"]), budget=1e9)
     season = Season(p, [0, 1], 0.0, np.array([False, True]), 0, None, None)
     assert real_score(season, np.array([10.0, 30.0])) == 30
+
+
+def test_tournament_values_are_plan_changes_and_never_gains():
+    from src.evaluation.tournament_values import tournament_values
+    from src.optimization.problem import load_problem
+    from src.optimization.solvers import milp
+    p = load_problem(45, 60_000)
+    plan = milp(p)
+    v = tournament_values(p, plan)
+    assert len(v) == p.events.eligible.sum() and set(v[v.in_plan].tournament) == set(p.events.key[plan])
+    # the plan is optimal under its requirements, so only dropping a required event can add points
+    assert (v[~v.required].points_change.dropna() <= 1e-6).all() and v.required.sum() == 4
+    assert v.points_change.isna().sum() < len(v)
