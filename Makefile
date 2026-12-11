@@ -12,10 +12,11 @@ all:
 	$(PY) -m src.evaluation.diagnostics
 	$(PY) -m src.visualization.figures
 
-# synthetic scaling experiment, about 45 minutes; times depend on the machine
+# four strategies on 150 drawn seasons, about 35 minutes
 replan:
 	$(PY) -m src.evaluation.replanning
 
+# synthetic scaling experiment, about 45 minutes; times depend on the machine
 scaling:
 	$(PY) -m src.evaluation.scaling
 	$(PY) -m src.visualization.figures

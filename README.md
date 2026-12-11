@@ -73,7 +73,7 @@ Every plan is checked by an independent feasibility function (`Problem.violation
 
 **Scenarios** (60,000 USD, ranks 45 and 80): the lodging price matters most (−30% gives about +18% points, +30% gives −12 to −13%). Limiting the season to 10 tournaments costs about 24%, at most 2 consecutive weeks costs 2–5%, and the jet lag limit at most 1.1%, although the route can change a lot.
 
-**Uncertainty and injury** (Monte Carlo, 2,000 seasons; results drawn from 2022–2024): planning as if two more results counted raises the mean counted points by about 5%, also with no injury at all: the plan changes its mix (for these two players, one two-week Masters gives way to two smaller events) and spends the remaining budget, and the best results of more independent draws are higher. An assumed 5% injury risk per week played (3 weeks out) lowers the mean by about 11%. Results are drawn independently, so the spread is probably too narrow and the insurance value probably too high.
+**Uncertainty and injury** (Monte Carlo, 2,000 seasons; results drawn from 2022–2024): planning as if two more results counted raises the mean counted points by about 5%, also with no injury at all: the plan changes its mix (for these two players, one two-week Masters gives way to two smaller events) and spends the remaining budget, and the best results of more independent draws are higher. An assumed 5% injury risk per week played (3 weeks out) lowers the mean by about 11%. Results are drawn independently, so the spread is probably too narrow and the insurance value probably too high. Planning again after every tournament (150 seasons, `make replan`) gains about as much as the insurance: rank 45 723 points fixed, 746 insured, 744 re-planned, 759 both; rank 80 484, 514, 514, 514. The gap between the last three is within the noise.
 
 **Comparison with real 2025 schedules:** each model plan gets the same budget as the player's real route. Both are scored with 2025 group averages.
 
@@ -155,7 +155,7 @@ The legs on the map are drawn as arcs for readability; they are not flight paths
 | `src.evaluation.season_2025` | `reports/evaluation_*.csv` |
 | `src.evaluation.experiments` | `reports/exp_*.csv` (budget, LP relaxation, sensitivity, field strength, ranking, distance) |
 | `src.evaluation.uncertainty` | `reports/exp_uncertainty.csv` |
-| `src.evaluation.replanning` (`make replan`, about 15 minutes) | `reports/exp_replanning.csv` (fixed plan, insured plan and re-planning after each tournament) |
+| `src.evaluation.replanning` (`make replan`, about 35 minutes) | `reports/exp_replanning.csv` (fixed plan, insured plan, re-planning after each tournament, and both together) |
 | `src.evaluation.tournament_values` | `reports/exp_tournament_values.csv` (value of each tournament, rank 45, 60,000 USD) |
 | `src.evaluation.diagnostics` | `reports/diag_*.csv` (surface persistence, retirements) |
 | `src.evaluation.scaling` | `reports/scaling.csv` |

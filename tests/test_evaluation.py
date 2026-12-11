@@ -122,6 +122,10 @@ def test_replanning_uses_only_results_already_played_and_keeps_every_rule():
     expected = p.events.points.to_numpy()
     first = milp(p)
     assert p.points(replan(p, expected)[-1]) == p.points(first)  # no surprise, no reason to change
+    from dataclasses import replace
+    from src.evaluation.replanning import score
+    insured = milp(replace(p, base_slots=p.base_slots + 2))
+    assert score(p, replan(p, expected, extra=2)[-1], expected) == score(p, insured, expected)  # scored by the real rule
     rng = np.random.default_rng(5)
     a = rng.uniform(0, 80, len(expected))
     b = a.copy()

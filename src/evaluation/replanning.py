@@ -13,7 +13,7 @@ Compared on the same draws: a fixed plan; a fixed plan made as if two more resul
 of src.evaluation.uncertainty, which is the cheap way to gain from luck); the plan made again; and both together.
 Limits: ranking and entry cut-offs stay as at the start of the season, draws are independent, no injuries.
 
-Run: python3 -m src.evaluation.replanning      (about 30 minutes)
+Run: python3 -m src.evaluation.replanning      (about 35 minutes)
 """
 from dataclasses import replace
 
