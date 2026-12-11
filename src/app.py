@@ -84,10 +84,16 @@ def values_view(p, plan: list) -> None:
     st.markdown("#### What is each tournament worth?")
     st.caption("For a tournament in the plan: the points lost if you skip it. For one outside the plan: the points "
                "and money it costs to add it. Every number is the best season that still exists in that case.")
-    if not st.button("Compute the value of each tournament"):
+    # kept for the session under the inputs it was computed for, so other clicks do not lose it or recompute it
+    key = hash((p.budget, p.home, p.max_weeks, p.require_masters, p.max_events, p.max_km, p.max_zones, tuple(plan),
+                tuple(p.events.points.round(6)), tuple(p.events.qualifying)))
+    kept = st.session_state.setdefault("tournament_values", {})
+    if st.button("Compute the value of each tournament"):
+        with st.spinner("Solving one season per tournament..."):
+            kept[key] = tournament_values(p, plan)
+    if key not in kept:
         return
-    with st.spinner("Solving one season per tournament..."):
-        v = tournament_values(p, plan)
+    v = kept[key]
     st.dataframe(v.sort_values(["in_plan", "points_change"], ascending=[False, True]), hide_index=True,
                  width="stretch")
     st.caption("A required Grand Slam can show a gain when skipped: requiring the Slams is an assumption, and "

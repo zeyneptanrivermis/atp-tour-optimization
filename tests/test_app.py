@@ -41,3 +41,5 @@ def test_tournament_values_wait_for_the_button_then_show_every_event():
     assert not at.exception and not at.dataframe[1:]  # only the itinerary table before the click
     at.button[0].click().run()
     assert not at.exception and len(at.dataframe) == 2 and len(at.dataframe[1].value) > 50
+    at.run()  # any other click: the table stays, and is not solved again
+    assert not at.exception and len(at.dataframe) == 2
