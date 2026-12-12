@@ -1,4 +1,5 @@
 \documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
 \usepackage{booktabs}
 \graphicspath{{../reports/figures/}}
 
@@ -98,13 +99,14 @@ Ranks 61--100: 7 of 37.
 \begin{itemize}
 \item \texttt{make ui} then \texttt{http://localhost:8501}
 \item Plan a season: rank, budget, home city
+\item ``Compute the value of each tournament'': what skipping or adding one costs the plan
 \item Model against reality: a player where the model is behind (Mpetshi Perricard) and one where it is ahead (Jarry, who played all four Slams)
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Summary}
 \centering
-\includegraphics[width=0.95\textwidth]{graphical_abstract.pdf}
+\includegraphics[width=0.85\textwidth]{graphical_abstract.pdf}
 
 \small Code and paper: \url{https://github.com/zeyneptanrivermis/atp-tour-optimization}\\
 AI tools (Claude, Antigravity) were used; see the paper.
