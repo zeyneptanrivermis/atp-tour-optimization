@@ -60,7 +60,5 @@ Koordinatlar ve başkent tablosu elle (yapay zekâ yardımıyla) girildi. Maliye
 
 Bu listeden bir bilgi makaleye girerse kaynak önce okunur, sonra atıf verilir.
 
-## Yapay zekâ kullanımı (beyan taslağı, öğrenci kontrol edecek)
+## Yapay zekâ kullanımı (makaledeki beyan)
 > AI tools were used substantially in this project. Claude (Anthropic, through Claude Code) was used to write and test code, run experiments, search and check literature, and draft text and documentation. Antigravity was used only to review the work. The author chose the problem and the scope, made the modelling decisions, checked the results and is responsible for the content.
-
-Göndermeden önce: cümlelerin gerçekten yaptıklarınla uyuştuğunu kontrol et ("checked the results" dahil).

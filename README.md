@@ -59,7 +59,7 @@ Every plan is checked by an independent feasibility function (`Problem.violation
 
 **Method comparison** (59 tournaments, 14 scenarios): the MILP solves every case to optimality with a median time of about 0.4 s. Greedy reaches the optimum in 2 of 14 (mean gap 4.6%, worst 12.0%). Simulated annealing reaches it in 107 of 140 runs (mean gap 0.53%, worst 4.3%). Both heuristics are simple baselines: greedy gives up when the required events alone exceed the budget (and annealing, which starts from it, with it), and annealing only adds, removes or swaps one event.
 
-**Scaling** (synthetic instances, 60–1000 tournaments, 3 per size): the MILP is optimal on every instance up to 500 tournaments (median 22 s). At 1000 it hits the 60 s limit on two of three instances, at most 1.2% below its upper bound (median time 77 s, including about 11 s of model building). Neither heuristic beat the MILP in any of the 210 runs; their median gap to the bound is 4.2–6.5% at 500 and 1000 tournaments.
+**Scaling** (synthetic instances, 60–1000 tournaments, 3 per size): the MILP is optimal on every instance up to 500 tournaments (median 22 s). At 1000 it hits the 60 s limit on two of three instances, up to 1.22% below its upper bound (median time 77 s, including about 11 s of model building). Neither heuristic beat the MILP in any of the 210 runs; their median gap to the bound is 4.2–6.5% at 500 and 1000 tournaments.
 
 ![Solve time and optimality gap against instance size](reports/figures/scaling.png)
 
@@ -73,7 +73,7 @@ Every plan is checked by an independent feasibility function (`Problem.violation
 
 **Scenarios** (60,000 USD, ranks 45 and 80): the lodging price matters most (−30% gives about +18% points, +30% gives −12 to −13%). Limiting the season to 10 tournaments costs about 24%, at most 2 consecutive weeks costs 2–5%, and the jet lag limit at most 1.1%, although the route can change a lot.
 
-**Uncertainty and injury** (Monte Carlo, 2,000 seasons; results drawn from 2022–2024): planning as if two more results counted raises the mean counted points by about 5%, also with no injury at all: the plan changes its mix (for these two players, one two-week Masters gives way to two smaller events) and spends the remaining budget, and the best results of more independent draws are higher. An assumed 5% injury risk per week played (3 weeks out) lowers the mean by about 11%. Results are drawn independently, so the spread is probably too narrow and the insurance value probably too high. Planning again after every tournament (150 seasons, `make replan`) gains about as much as the insurance: rank 45 723 points fixed, 746 insured, 744 re-planned, 759 both; rank 80 484, 514, 514, 514. The gap between the last three is within the noise.
+**Uncertainty and injury** (Monte Carlo, 2,000 seasons; results drawn from 2022–2024): planning as if two more results counted raises the mean counted points by about 5%, also with no injury at all: the plan changes its mix (for these two players, one two-week Masters gives way to two smaller events) and spends the remaining budget, and the best results of more independent draws are higher. An assumed 5% injury risk per week played (3 weeks out) lowers the mean by about 11%. Results are drawn independently, so the spread is probably too narrow and the gain from the extra events probably too high. Planning again after every tournament (150 seasons, `make replan`) gains about as much as the insurance: rank 45 723 points fixed, 746 insured, 744 re-planned, 759 both; rank 80 484, 514, 514, 514. The gap between the last three is within the noise.
 
 **Comparison with real 2025 schedules:** each model plan gets the same budget as the player's real route. Both are scored with 2025 group averages.
 
@@ -105,7 +105,11 @@ Requires Python 3.9–3.13 (the pinned `numpy` does not support 3.14). Developed
    ```sh
    make test
    ```
-5. Optional, the scaling experiment (about 45 minutes; times depend on the machine):
+5. Optional, the re-planning experiment (about 35 minutes):
+   ```sh
+   make replan
+   ```
+6. Optional, the scaling experiment (about 45 minutes; times depend on the machine):
    ```sh
    make scaling
    ```
@@ -182,7 +186,7 @@ reports/          result tables and figures
 - The optimization is deterministic. The value of extra tournaments as insurance appears only in the simulation, not in the objective.
 - The simulation draws results independently, and for qualifying entries it is not capped at direct entry as planning is.
 - Replacements are chosen from expected points; in reality they are picked after the results are known.
-- Travel and lodging costs are assumptions, and expected points are sensitive to the lodging price.
+- Travel and lodging costs are assumptions, and planned points are sensitive to the lodging price.
 - Splitting 250s and 500s by field strength strongly affects which events are chosen.
 - Injury, jet lag and surface skill enter only as assumed scenarios. Wild cards for the player and personal preferences are ignored.
 - Challenger events are not part of the calendar.

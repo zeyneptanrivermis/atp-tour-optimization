@@ -15,7 +15,7 @@ Original repository: <https://github.com/JeffSackmann/tennis_atp>
 
 **Changes made:** the files in `data/raw/` are unmodified. This project filters them by season and aggregates match results into ranking points per player and tournament.
 
-**Where our copy comes from:** the original `tennis_atp` repository returned HTTP 404 when checked on 2 December 2026, so the files were taken from an unofficial archival mirror, [Aneeshers/tennis-sackmann-archive](https://github.com/Aneeshers/tennis-sackmann-archive), at commit `83733587353df8a41f2fd4f516147d5aa83f5a8d` (downloaded 11 November 2026). The mirror redistributes the data under the same license. The license statement above is quoted from Sackmann's own README, preserved in the mirror as `atp/UPSTREAM_README.md`; it could not be checked against the original repository.
+**Where our copy comes from:** the files were taken from an unofficial archival mirror, [Aneeshers/tennis-sackmann-archive](https://github.com/Aneeshers/tennis-sackmann-archive), at commit `83733587353df8a41f2fd4f516147d5aa83f5a8d` (downloaded 11 November 2026, the qualifying files on 3 December 2026). The original `tennis_atp` repository returned HTTP 404 when checked on 2 December 2026. The mirror redistributes the data under the same license. The license statement above is quoted from Sackmann's own README, preserved in the mirror as `atp/UPSTREAM_README.md`; it could not be checked against the original repository.
 
 ### Files used
 
