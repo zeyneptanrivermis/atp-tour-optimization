@@ -24,8 +24,18 @@ BANDS = ("31-60", "61-100")
 
 def table(p, plan: list, main_label: str = "direct") -> None:
     t = itinerary(p, plan, main_label).astype({"week": str})
-    money = st.column_config.NumberColumn(format="%.0f")
-    st.dataframe(t, hide_index=True, width="stretch", column_config={"travel_usd": money, "lodging_usd": money})
+    text, config = st.column_config.TextColumn, st.column_config
+    st.dataframe(t, hide_index=True, width="stretch", column_config={
+        "week": text("Week"), "date": text("Date"), "tournament": text("Tournament"), "city": text("City"),
+        "category": text("Category", help="GS: Grand Slam, M1000: Masters 1000, 500 and 250: ATP 500 and 250."),
+        "entry": text("Entry", help="Direct: accepted by ranking. Qualifying: must win the qualifying rounds first."),
+        "points": config.NumberColumn("Expected points", help="Average points players of the same ranking band "
+                                      "earned at this kind of event in 2022-2024."),
+        "travel_usd": config.NumberColumn("Travel (USD)", format="%.0f",
+                                          help="The flight from the previous stop (400 USD + 0.20 USD per km)."),
+        "lodging_usd": config.NumberColumn("Lodging (USD)", format="%.0f", help="2,000 USD per tournament week."),
+        "via_home": text("Flies home first", help="With three or more free weeks before it, the player goes home.")})
+    st.caption("The last row is the flight home. Prices are assumptions, not measured costs.")
 
 
 def cards(*items) -> None:
@@ -41,14 +51,21 @@ def draw(*routes) -> None:
 def options() -> dict:
     """The scenario settings shared by two views; all off by default."""
     with st.sidebar.expander("Scenario options"):
-        masters = st.checkbox("Require the mandatory Masters 1000")
-        weeks = st.number_input("Most consecutive weeks", 1, 12, MAX_CONSECUTIVE_WEEKS)
-        events = st.number_input("Most tournaments", 0, 40, None, placeholder="no limit")
-        km = st.number_input("Most kilometres", 0, 500_000, None, step=5_000, placeholder="no limit")
-        zones = st.number_input("Most time zones back to back", 0, 12, None, placeholder="no limit")
+        masters = st.checkbox("Require the mandatory Masters 1000", help="The plan must include these events.")
+        weeks = st.number_input("Most consecutive weeks", 1, 12, MAX_CONSECUTIVE_WEEKS,
+                                help="At most this many weeks of play in a row, then one week off.")
+        events = st.number_input("Most tournaments", 0, 40, None, placeholder="no limit",
+                                 help="An upper limit on how many tournaments the season may have.")
+        km = st.number_input("Most kilometres", 0, 500_000, None, step=5_000, placeholder="no limit",
+                             help="An upper limit on the distance flown, including trips home.")
+        zones = st.number_input("Most time zones back to back", 0, 12, None, placeholder="no limit",
+                                help="Jet lag: how many time zones may be crossed between events in consecutive weeks.")
         surface = st.selectbox("Better on surface (assumption)", ["Clay", "Grass", "Hard"], index=None,
-                               placeholder="none")
-        factor = st.slider("Points factor on that surface", 1.0, 2.0, 1.3, 0.1, disabled=surface is None)
+                               placeholder="none",
+                               help="Assume the player earns more points than the average of their band on this surface. "
+                                    "It is your assumption, not an estimate from data.")
+        factor = st.slider("Points factor on that surface", 1.0, 2.0, 1.3, 0.1, disabled=surface is None,
+                           help="1.3 means 30% more expected points on that surface.")
     limits = {name: value for name, value in (("max_events", events), ("max_km", km), ("max_zones", zones))
               if value is not None}
     if weeks != MAX_CONSECUTIVE_WEEKS:
@@ -60,9 +77,14 @@ def plan_view() -> None:
     cities = pd.read_csv(ROOT / "data/manual/cities.csv").set_index("city")
     names = sorted(cities.index)
     rank = st.sidebar.slider("Ranking at the start of the season", 31, 100, 45,
-                             help="Ranks 31-100 only. See the note above the page.")
-    budget = st.sidebar.number_input("Travel and lodging budget (USD)", 0, 250_000, 60_000, step=2_500)
-    home = st.sidebar.selectbox("Home city", names, index=names.index("Madrid"))
+                             help="Decides which events the player enters directly and which only through "
+                                  "qualifying. Ranks 31-100 only: see the note above the page.")
+    budget = st.sidebar.number_input("Travel and lodging budget (USD)", 0, 250_000, 60_000, step=2_500,
+                                     help="The most to spend on flights and lodging in the whole season, for the "
+                                          "player and one coach. Prices are assumptions.")
+    home = st.sidebar.selectbox("Home city", names, index=names.index("Madrid"),
+                                help="Where the season starts and ends, and where the player flies home to "
+                                     "between events far apart in time.")
     chosen = options()
     p = load_problem(rank, budget, home=tuple(cities.loc[home, ["lat", "lon"]]), require_masters=chosen["masters"],
                      **chosen["limits"])
@@ -72,9 +94,15 @@ def plan_view() -> None:
     if plan is None:
         st.warning(no_route(p))
         return
+    st.markdown(f"For a player ranked **{rank}** starting from **{home}** with **{budget:,.0f} USD**, the best "
+                f"season has **{len(plan)} tournaments** and **{p.points(plan):.0f} expected points**. It spends "
+                f"{p.cost(plan):,.0f} USD ({p.cost(plan) / budget:.0%} of the budget)." if budget else "")
     draw((f"Best plan for rank {rank} from {home}", p, plan))
-    cards(("Counted expected points", f"{p.points(plan):.0f}"), ("Tournaments", str(len(plan))),
-          ("Cost (USD)", f"{p.cost(plan):,.0f}"), ("Distance (km)", f"{p.km(plan):,.0f}"))
+    cards(("Counted expected points", f"{p.points(plan):.0f}",
+           {"help": "Expected ranking points that count under the ATP rule: the best results up to the counting limit."}),
+          ("Tournaments", str(len(plan)), {"help": "How many tournaments the plan enters."}),
+          ("Cost (USD)", f"{p.cost(plan):,.0f}", {"help": "Flights and lodging for the whole season, trips home included."}),
+          ("Distance (km)", f"{p.km(plan):,.0f}", {"help": "Distance flown, trips home included."}))
     table(p, plan)
     values_view(p, plan)
 
@@ -94,27 +122,43 @@ def values_view(p, plan: list) -> None:
     if key not in kept:
         return
     v = kept[key]
-    st.dataframe(v.sort_values(["in_plan", "points_change"], ascending=[False, True]), hide_index=True,
-                 width="stretch")
-    st.caption("A required Grand Slam can show a gain when skipped: requiring the Slams is an assumption, and "
-               "that gain is what it costs. Empty: no season exists in that case, for example the budget cannot pay for it.")
+    shown = v.sort_values(["in_plan", "points_change"], ascending=[False, True]).assign(
+        status=lambda d: d.in_plan.map({True: "In the plan", False: "Not in the plan"}),
+        required=lambda d: d.required.map({True: "Yes (assumption)", False: ""}))
+    st.dataframe(shown[["tournament", "city", "category", "week", "status", "required", "points", "points_change",
+                        "cost_change"]], hide_index=True, width="stretch", column_config={
+        "tournament": "Tournament", "city": "City", "category": "Category", "week": "Week", "status": "Status",
+        "required": st.column_config.TextColumn("Required", help="Grand Slams are required by assumption."),
+        "points": st.column_config.NumberColumn("Expected points", help="Points of this event alone."),
+        "points_change": st.column_config.NumberColumn(
+            "Change in season points", help="Skip it (in the plan) or add it (not in the plan): the best season "
+                                            "that still exists changes by this many points."),
+        "cost_change": st.column_config.NumberColumn("Change in cost (USD)", format="%.0f")})
+    st.caption("A negative number is a loss, for example -11.7 means the season ends with 11.7 fewer points. "
+               "A required Grand Slam can show a gain when skipped: requiring the Slams is an assumption, and that "
+               "gain is what it costs. Empty: no season exists in that case, for example the budget cannot pay for it.")
 
 
 def compare_view() -> None:
     players = players_in_band(31, 100)
     labels = [f"{r.name_first} {r.name_last} (rank {r.rank})" for r in players.itertuples()]
-    index = st.sidebar.selectbox("Player", range(len(labels)), format_func=labels.__getitem__)
+    index = st.sidebar.selectbox("Player", range(len(labels)), format_func=labels.__getitem__,
+                                 help="Players ranked 31 to 100 at the start of 2025. Their real 2025 season is "
+                                      "rebuilt from match results.")
     chosen = options()
     player = next(players.iloc[[index]].itertuples())
     who, season, p, plan = comparison(player, **chosen)
     actual, real = season.problem, season.events
     st.subheader(who)
+    st.caption("Violet dashed line: the real 2025 season. Yellow line: the plan the model makes for the same money "
+               "and home city.")
     changed = chosen["limits"] or chosen["masters"] or chosen["surface"]
     scores = None if changed or plan is None else stored_scores(player.player_id)
     if scores is not None:
         gap = round(scores.model_score) - round(scores.real_score)
-        cards(("Real season, 2025 score", f"{scores.real_score:.0f}"),
-              ("Model plan, 2025 score", f"{scores.model_score:.0f}", {"delta": f"{gap:+d} against real"}))
+        help = "Counted points, with the 2025 average points of each event's group as the yardstick."
+        cards(("Real season, 2025 score", f"{scores.real_score:.0f}", {"help": help}),
+              ("Model plan, 2025 score", f"{scores.model_score:.0f}", {"delta": f"{gap:+d} against real", "help": help}))
         verdict = "the same as" if gap == 0 else f"{abs(gap)} points {'above' if gap > 0 else 'below'}"
         st.markdown(f"#### The model's plan scores {verdict} the real season.")
         st.caption("Both are scored with the 2025 average points of each event's group, not with match results.")
@@ -145,10 +189,11 @@ def compare_view() -> None:
     st.caption("In the tables, expected points come from 2022-2024. The model maximises them, so they favour it.")
     left, right = st.tabs(["Real 2025 itinerary", "Model itinerary"])
     with left:
-        st.write(f"{real_score(season, actual.events.points.to_numpy()):.0f} counted expected points")
+        st.write(f"{real_score(season, actual.events.points.to_numpy()):.0f} counted expected points (2022-2024 averages, "
+                 "so not the 2025 score above)")
         table(actual, real, "main draw")
     with right:
-        st.write(f"{p.points(plan):.0f} counted expected points")
+        st.write(f"{p.points(plan):.0f} counted expected points (2022-2024 averages, so not the 2025 score above)")
         table(p, plan)
 
 
@@ -196,6 +241,7 @@ def trust_view() -> None:
             st.caption("One dot per event group, direct entry. On the line the expectation held exactly.")
 
     st.markdown("""#### Read with care
+- Of the 70 studied players (30 and 40 per band), three in ranks 61-100 have no plan because their budget does not cover the four required Grand Slams.
 - The scores are group averages, not match results. They do not show what a player would have earned.
 - Real seasons include tour-level events only. A gap filled with a Challenger is priced as a flight home.
 - Travel and lodging prices are assumptions.""")
@@ -209,9 +255,29 @@ with st.expander("Why only ranks 31 to 100? There is no rank 1 here"):
 - Expected points were estimated only from players ranked 31 to 60 and 61 to 100. Using them for a top player would give meaningless results.
 - Travel and lodging prices are assumptions, not measured costs.""")
 view = st.radio("View", [PLAN, COMPARE, TRUST], horizontal=True, label_visibility="collapsed")
+st.caption({PLAN: "Set a ranking, budget and home city in the sidebar. The model returns the tournaments that "
+                  "earn the most expected ranking points within the budget.",
+            COMPARE: "Pick a player in the sidebar. Their real 2025 season is shown next to the plan the model "
+                     "would have made for the same money.",
+            TRUST: "How far to trust the model: the results over all 70 studied players, and how well the "
+                   "2022-2024 expectations held in 2025."}[view])
 if view == PLAN:
     plan_view()
 elif view == COMPARE:
     compare_view()
 else:
     trust_view()
+
+
+with st.expander("About this tool, its data and its limits"):
+    st.markdown("""A term project for CSE 413 Optimization Theory and Applications (Akdeniz University). The model is a
+0-1 integer linear program on the 2025 tournament calendar, solved exactly with HiGHS. Code and paper:
+[github.com/zeyneptanrivermis/atp-tour-optimization](https://github.com/zeyneptanrivermis/atp-tour-optimization).
+
+**Data.** Match results and rankings: Jeff Sackmann / Tennis Abstract, CC BY-NC-SA 4.0. Points tables, counting rule
+and calendar: ATP 2025 Official Rulebook and Tour Calendar. City coordinates checked with Open-Meteo (GeoNames,
+CC BY 4.0). Map outlines: Natural Earth, public domain.
+
+**Assumptions, not data.** Flights cost 400 USD plus 0.20 USD per km, lodging 2,000 USD per tournament week, the
+player travels with one coach, and qualifying is open to every player in the range. The player's ranking stays at its
+start-of-season value, and the model has no Challenger events, wild cards or injuries.""")
